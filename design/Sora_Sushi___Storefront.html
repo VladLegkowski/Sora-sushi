@@ -139,7 +139,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- 1. Hero Section -->
       <section class="relative overflow-hidden">
         <div class="relative h-64 w-full">
-          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBpzAcM1oljYrAT9y_v8uF2HeYc_IZleYS3tM-sxqkw47EKU7iDDIZ70DWk_LYVBsY1Dyy6Rb5NEBAVDrlAUgGdpQmF-JQIUruiVCe1s6aSsZ4EUBuxlPVBOq6ERgNjtIyNy2Tcr6MNsso_8uR6EOmw6rcDkk4djBDDx69OacLisInhBQ8ZOTFKrSV1hDnudEFyyQnLUA5sgMHDT_JHhu1TWGsk9Die30O4lJn6exkuUxJMB4RdTHT0g1iEoer-" alt="Overhead view of fresh salmon and tuna sushi rolls" class="w-full h-full object-cover" data-stitch-original-src="006eb305f718c54c===../../images/hero_sushi_overhead.jpg">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCiX70rSMQHlH8dAm9ycMN48YTiAp_eKN81av-ibqsDod0HeTXze7XHeT9bpLTAKXEmlUhHmRek-OKDI0KYyK2Eo0imQ2UiQ_RR48jch2efj2r8GMeqL35IEU2owC_5FSdlnlMWg0PMiJ1xkPMxBqk3WR4M59BSW9C6d5wLmX7_qlpjdi9vc-Cey2pJffhNGkxe5El0H3vhKikpePVvsDsfX_6UmDY6aCb_K-TDuWkY_xQZW3h2tfEHDci7E21t" alt="Overhead view of fresh salmon and tuna sushi rolls" class="w-full h-full object-cover" data-stitch-original-src="0588ded1f22c8f27===../../images/hero_sushi_overhead.jpg">
           <div class="absolute inset-0 bg-deep-charcoal/55 flex flex-col justify-end p-gutter-lg gap-gutter-xs">
             <span data-design-text-token="label-sm" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm">
               Fresh Evening Batch · 19:00–23:00
@@ -182,41 +182,54 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <button type="button" onclick="setStreet(&#39;Main Street 118, Gibraltar&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container">
             Main St, Gibraltar
           </button>
-          <button type="button" onclick="setStreet(&#39;Campamento, San Roque&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container">
-            Campamento (Outer)
+          <button type="button" onclick="setStreet(&#39;La Alcaidesa, San Roque&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container">
+            Alcaidesa
+          </button>
+          <button type="button" onclick="setStreet(&#39;Paseo del Parque, Sotogrande&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container">
+            Sotogrande
           </button>
         </div>
 
-        <!-- Custom Embedded Map Centered on La Línea & Gibraltar -->
+        <!-- Custom Embedded Map Centered on Campo de Gibraltar (Gibraltar to Sotogrande) -->
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden">
           <div class="relative w-full h-56 bg-surface-container-low">
-            <svg viewBox="0 0 360 220" class="w-full h-full" role="img" aria-label="Map of La Línea de la Concepción and Gibraltar delivery radius zones">
-              <!-- Bay of Algeciras / Mediterranean Sea -->
+            <svg viewBox="0 0 360 220" class="w-full h-full" role="img" aria-label="Map of delivery zones from Gibraltar and La Línea through La Alcaidesa to Sotogrande">
+              <!-- Bay of Algeciras & Mediterranean Sea -->
               <rect width="360" height="220" fill="#E8EFEA"></rect>
-              <!-- Coastline Landmass (La Línea & Rock of Gibraltar) -->
-              <path d="M0,0 L360,0 L360,92 L245,98 L220,115 L205,152 L195,188 L178,195 L168,162 L175,122 L152,102 L95,112 L35,96 L0,104 Z" fill="#FAF9F6" stroke="#C7C6C4" stroke-width="1.5"></path>
-              <!-- Subtle Road Grid in La Línea -->
-              <path d="M90,30 L260,30 M110,55 L250,55 M140,10 L140,95 M185,10 L185,105 M225,15 L225,90" stroke="#E3E2E0" stroke-width="1"></path>
-              <!-- Border Crossing Line -->
-              <line x1="158" y1="106" x2="212" y2="106" stroke="#777775" stroke-width="1.5" stroke-dasharray="3 3"></line>
+              <!-- Coastline Landmass (San Roque, La Línea, Gibraltar Peninsula, Alcaidesa, Sotogrande) -->
+              <path d="M0,0 L360,0 L360,24 L298,36 L252,48 L212,64 L182,82 L164,96 L142,118 L134,138 L132,166 L128,192 L119,192 L118,164 L120,138 L104,122 L82,114 L52,126 L22,148 L0,162 Z" fill="#FAF9F6" stroke="#C7C6C4" stroke-width="1.5"></path>
+              <!-- Subtle Coastal Road (A-7 / N-340 corridor) -->
+              <path d="M18,118 Q68,94 114,116 Q152,96 210,60 Q268,36 336,16" fill="none" stroke="#E3E2E0" stroke-width="1.5"></path>
+              <!-- Gibraltar Border Line -->
+              <line x1="115" y1="143" x2="137" y2="143" stroke="#777775" stroke-width="1.5" stroke-dasharray="3 2"></line>
 
-              <!-- Outer Circle: Zone 2 (10 km radius - Soft Coral/Amber) -->
-              <circle cx="182" cy="82" r="96" fill="#E86A58" fill-opacity="0.14" stroke="#E86A58" stroke-width="1.5" stroke-dasharray="5 3"></circle>
-              <!-- Inner Circle: Zone 1 (5 km radius - Soft Nori Green) -->
-              <circle cx="182" cy="82" r="48" fill="#2D4739" fill-opacity="0.18" stroke="#2D4739" stroke-width="2"></circle>
+              <!-- Outer Circle: Zone 2 (Gibraltar, Alcaidesa & Sotogrande) -->
+              <circle cx="128" cy="126" r="108" fill="#E86A58" fill-opacity="0.12" stroke="#E86A58" stroke-width="1.5" stroke-dasharray="5 3"></circle>
+              <!-- Inner Circle: Zone 1 (5 km radius - La Línea) -->
+              <circle cx="128" cy="126" r="22" fill="#2D4739" fill-opacity="0.18" stroke="#2D4739" stroke-width="2"></circle>
 
-              <!-- Kitchen Hub Pin -->
-              <circle cx="182" cy="82" r="6" fill="#2D4739" stroke="#FFFFFF" stroke-width="2"></circle>
-              <text x="192" y="79" font-family="Instrument Sans, sans-serif" font-size="10" font-weight="600" fill="#1A1A1A">Sora Sushi Kitchen</text>
-              <text x="192" y="91" font-family="Instrument Sans, sans-serif" font-size="9" fill="#464745">La Línea</text>
+              <!-- Area Markers -->
+              <circle cx="80" cy="108" r="2.5" fill="#777775"></circle>
+              <text x="26" y="102" font-family="Instrument Sans, sans-serif" font-size="8.5" font-weight="500" fill="#464745">San Roque</text>
 
-              <!-- Gibraltar Label -->
-              <circle id="map-user-pin" cx="184" cy="148" r="5" fill="#E86A58" stroke="#FFFFFF" stroke-width="1.5"></circle>
-              <text x="193" y="152" font-family="Instrument Sans, sans-serif" font-size="10" font-weight="600" fill="#1A1A1A">Gibraltar</text>
+              <circle cx="166" cy="92" r="3" fill="#E86A58" stroke="#FFFFFF" stroke-width="1"></circle>
+              <text x="174" y="95" font-family="Instrument Sans, sans-serif" font-size="9" font-weight="600" fill="#1A1A1A">Alcaidesa</text>
+
+              <circle cx="210" cy="62" r="3.5" fill="#E86A58" stroke="#FFFFFF" stroke-width="1"></circle>
+              <text x="218" y="65" font-family="Instrument Sans, sans-serif" font-size="9.5" font-weight="600" fill="#1A1A1A">Sotogrande</text>
+
+              <!-- Kitchen Hub Pin (La Línea) -->
+              <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" stroke-width="1.8"></circle>
+              <text x="137" y="123" font-family="Instrument Sans, sans-serif" font-size="9.5" font-weight="600" fill="#1A1A1A">Sora Sushi Kitchen</text>
+              <text x="137" y="134" font-family="Instrument Sans, sans-serif" font-size="8.5" fill="#464745">La Línea</text>
+
+              <!-- Active User / Gibraltar Pin -->
+              <circle id="map-user-pin" cx="126" cy="168" r="4.5" fill="#E86A58" stroke="#FFFFFF" stroke-width="1.5"></circle>
+              <text x="136" y="172" font-family="Instrument Sans, sans-serif" font-size="9.5" font-weight="600" fill="#1A1A1A">Gibraltar</text>
 
               <!-- Radius Labels -->
-              <text x="148" y="46" font-family="Red Hat Mono, monospace" font-size="9" font-weight="500" fill="#2D4739">5 km</text>
-              <text x="242" y="24" font-family="Red Hat Mono, monospace" font-size="9" font-weight="500" fill="#A6392C">10 km</text>
+              <text x="96" y="100" font-family="Red Hat Mono, monospace" font-size="8.5" font-weight="500" fill="#2D4739">5 km</text>
+              <text x="164" y="34" font-family="Red Hat Mono, monospace" font-size="8.5" font-weight="500" fill="#A6392C">Zone 2 · 18 km</text>
             </svg>
           </div>
 
@@ -237,7 +250,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="flex items-center gap-gutter-sm">
                 <span class="w-3 h-3 rounded-full bg-secondary shrink-0" aria-hidden="true"></span>
                 <div>
-                  <p data-design-text-token="label-md" class="font-label text-label-md text-on-secondary-container">Zone 2: Gibraltar &amp; Outer (10 km)</p>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-on-secondary-container">Zone 2: Gibraltar, Alcaidesa &amp; Sotogrande</p>
                   <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-secondary-container">£30 / €35 Minimum Order</p>
                 </div>
               </div>
@@ -278,7 +291,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Classic Maki: Cucumber -->
           <article data-category="classic-maki" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAVVPNOGkAuJMmnH8DYNjfRc5Cz2w_mSN1NM_BbhCa_N2PaV8gjy-0XSN64Gykb1pw-oC_KlTZVZn5UPvlOBjFpTQrGPtl3Jj5DNBKZXFQGdwqqOzmV59tj4dp89Gve6hcFKNDV2tNrcV9tINScxSUpgilWHcowfcRzBqFx5PLcIFyVJK01-FAG_4YjdXrAz0o290H--K5l1ro5J361Oq0g6i0t3nCLLSD8tS35PbQiMKK8KFylD_YL" alt="Cucumber Kappa Maki" class="w-full h-full object-cover" data-stitch-original-src="eab1c411828d537d===../../images/maki_cucumber.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBOpdy3F-KOg67HaucNqqO46cZSn2IqY0VR8efh5DbG96fhHCkfE8jmoSMqmTIKpBhf3ogh-3oNRFYxNJHXxeisdLzaBoS_yB1rjSrWwku4lOWb4IGRhpGKTJR2pabifLGaz-MOuc86eVDDg8Na9uhXsL8X7sYHrls54CPNOwnQuu_Mkg_CZwmpVkYKZamsM8mN3YXeW0uwwAy6J1VON2kZuUMXG_KyE4XAAg7ojxGK6c6Q1zyoX9jQ" alt="Cucumber Kappa Maki" class="w-full h-full object-cover" data-stitch-original-src="3dcfea18eeae22dd===../../images/maki_cucumber.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">6 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -299,7 +312,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Classic Maki: Avocado -->
           <article data-category="classic-maki" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCu1uUefbTQB6FCZj0M58Qif4sSLr2jmybamH7ptIQeKmu3kvgKa0omEXDdfNx0SKofS_d433pPfSAKcKfDTERfnKhzx-qNuZgML8fsSE5E-C0cbyJLeCKhGeM37r6dRa8KsvCHONOWRWTIBHgW9c2A0xATsYc7vm1V1P5QkF3WRMoiDUj15ihqiqx5-ihAphOnl7nAEZzPMrzT34mAGqtl6bGEH3HpLYt7Gqw_RtXvjEQBI-sACg" alt="Avocado Sesame Maki" class="w-full h-full object-cover" data-stitch-original-src="801b268e8f1d1687===../../images/maki_avocado.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCsWVAadxzWbEy235VFWdF699joKjX0lf4tViAyyUuaarB25kASCgDvzywV47A9eLeB4q7fZDOyMKUo4dlON24Ntqh_LKFqB6GFRBfjk9sa0jnsa9PmgkyvqujXCf9vEu0oGKH-eTzfmqz70SRSBBnZZCR0rV_FLj7JdwGbHjoyPbyt9VSTUh6hHJvMbSEQBQTATIWLDyfCL-aVeFGv-Fk4f3IFWWQ1RrEbKnsvUWFLsPXmcanbMQ" alt="Avocado Sesame Maki" class="w-full h-full object-cover" data-stitch-original-src="c32658de8fd10123===../../images/maki_avocado.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">6 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -320,7 +333,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Classic Maki: Salmon -->
           <article data-category="classic-maki" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCsZ4nMjX_lXwDl3cqnqHRX2zqUEP20avrX48_d8pZtJUJJlb67wBWTr4tlwwQ1k8d1ydYjAYzQj30oHY7IOe-jd-ce9WGEQBJjnuZ0cH0UJ-GemThdRO_9vHR4Uf_sAyQEEvjwqAkpBJ5aIncWWQVZeK_ATVXnyqpc4PBGSMmlUSiNeuNnZnCynUEjJ2GejiML4epf9CPmhNM8pdbR7wkgOsRonItROVRmDpYU9XWo4j5kX9ct" alt="Fresh Salmon Maki" class="w-full h-full object-cover" data-stitch-original-src="a38c1d0004df3193===../../images/maki_salmon.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAE5J8fijU3mDrmHgXILiBd-1RGy94eK-fIPG_tUnpff6KAV6ipHhkrtKUcGFbWR-wTjw8Rx4HgVLGIOom61h57K7KqCbcTJa8rhYnUj0dwdNVR_2rf7NBHpMzkjSJEX1YTwcKDulKTd-zG_6r69cj-5cBBvGJF3oaewsJQmKffsxKbO9LZLG8RvN5cFwXlZyio1W9Fplm35L6nv4KgwkgI-6Quqp9VruHpr0q87tVN-W09k9Eg" alt="Fresh Salmon Maki" class="w-full h-full object-cover" data-stitch-original-src="8d5e36fe69e8e814===../../images/maki_salmon.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">8 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -341,7 +354,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Classic Maki: Tuna -->
           <article data-category="classic-maki" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBbF7wDX4liEzpEU2I2d6TSIJ5qGvNKwF-NjUQJv0-RJt6CUK_Vz6NJC8efXs7bujdeSUAm9t0kqKakxVGT8HI_6ejbJrCfZ2KTSXh-OtPiaWtnU1WbKlhd3cmJUav30zER2ugnpqZfFi8TjasoK3PLQlf1JJpNrMhS92az6-3TyYub5QPHKCz3yVHvsvm0b8kWEzDvlrna_AF1TcMeWuNxLsvI0S4DRGELeON64KVmN_oqQ" alt="Bluefin Tuna Tekka Maki" class="w-full h-full object-cover" data-stitch-original-src="505c98b8fc8faa0a===../../images/maki_tuna.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDL6XHf9-sooXIsVL44tbyszWXgaQCJa3ZyHDPLa7DZ5SXZQPtaIEspzwZYxH26PZqA7k1FUNjSksY2Qovp8KczwMDyoDAzCCovpS9ssTnEePAZlbBaIBi8KO7vc3A2_JgEInzNI6sJ-joL9DLyrDanajkCGOVzXa26dEio2HEU_O9AW-E9tIyL_N4r1bfi5H0x3jpPQYXuC4xFSUjRj8RWpNKuNzlX30Ke3qKBfhlcaIhxCQ" alt="Bluefin Tuna Tekka Maki" class="w-full h-full object-cover" data-stitch-original-src="8d5ea6a4cf40a9ee===../../images/maki_tuna.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">8 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -362,7 +375,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Nigiri -->
           <article data-category="nigiri" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCeJDw8nVfm_RBqbOXGZaiKes09izUFNGkV6PbjWY1Suy2wc4BEBhQK7s9O1i75soN1FBKDrZTPhfkQ-1uxBE22bfz0g8Xch2TRKHOec6hFvTtvluaWJdzXQEHHBWmjccB-rfRceSEMbo66CBSXmAKNX2VWgIO-QaXFbsC-TSmJwQnKCQ4eROy5iDofyBe97Hcpf_pvC0fHTS18Ohxr2Prjqnr3owx2R7vxGxXcM37BId5DXA" alt="Salmon and Tuna Nigiri Duo" class="w-full h-full object-cover" data-stitch-original-src="08bfb47d315fa041===../../images/nigiri_duo.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCmHHGHvMTNIwDsY7np9ejfXJHPpww82kLVvLAN6WX9ZVSi27AUeD4kdL2BKsuhhoGtgxDcZoDCom8AuPRlCiU_VbG7viSYGWzDD7idR-36EnKj_8tZ5YynFN8IvzkNvGppWEqAgz1AqcXnic6IX6Ejd0Rnq_xxrIQfNKDuy51-NgwLSNSWo0Gm1m0wqKuC4aRugCc1k50O8DOSCbHf9zR9ml_kAvs1PTDbkuhE8UnBeOcpWA" alt="Salmon and Tuna Nigiri Duo" class="w-full h-full object-cover" data-stitch-original-src="c9aaa905325126b8===../../images/nigiri_duo.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">4 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -383,7 +396,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Signature Rolls & Combos: Crispy Dragon -->
           <article data-category="signature" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBH55P2qW7NrqSQ8SuODHQCAL7ouo5EAIQy2eyvzkOXirOj8c43vp4x6xPAY0vLL16OHn3SZnJzY3pjWkYWtO5ub8MbWdYaT7DFkzYlcUssTSfOFRk4mUvvZsxx_I7qIXGMwgY8-1amCiMBRr1d1IwL9gRHPjLyPV6daQIsICGbKhD2jRMXZAiRtpeWGL8WrhJjg8mXKsNv2cNlYYIv-kqYLDutgDzbuTGevpUo7GQV5vr1R-UmoZp4_vbnE7ksHBE" alt="Spicy Salmon Dragon Roll" class="w-full h-full object-cover" data-stitch-original-src="306aac4756102d3d===../../images/signature_dragon_roll.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCRqZcKyYvtPEuY0Gs9K2RZV5XpWw8mEggKOHxEK_WQzgQGuuBVV-E3mlYAK4LAGylbI3L1i-xyURs4gBWlT63DT7KWpSQ9M0NCyWCS_hklUOy1QRjdoXbYAtr6Sk73xR0W8Qr0z5bVy4Sj6I3g-qVlAlMq0bzi42D-3PNDDe7hL98KGlUeLxKWWN3Mfbb9VIF9gdrGSfbzsVmI8o8_oZd_tTH49PP569UzJSICduVUIeOHEiHbGfu3OXvrLfRimSc" alt="Spicy Salmon Dragon Roll" class="w-full h-full object-cover" data-stitch-original-src="2961b47991827b4b===../../images/signature_dragon_roll.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">8 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -404,7 +417,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <!-- Signature Rolls & Combos: Maki Lab Bento -->
           <article data-category="signature" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="menu-card rounded-md bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
             <div class="relative h-40 w-full">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCaXT0ZGsUqIXHeskjokC8k0ClYgfw1KjXHsIkEgU7f3LHaE1sTYTvUuWAUqCWNzvwbLX1VxhNaQwH-rLL3ao10zFIvK31Lh7b8wx5K8jH5SYcIk0s726vo1D5gDyOLiQYOkhGS-F92wkZHJbX5dA2munlL9CGEJud7R7YsQrmTCszD62ED3bK645mi7-wxiV1Ztp6_iuVWW0qH3L_S_5aySdjUciEGHDqD31jRwEpj5fL7D3-lltj-2LkUsbcp" alt="Maki Lab Evening Combo" class="w-full h-full object-cover" data-stitch-original-src="ca00ca88d2413651===../../images/signature_lab_combo.jpg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCub9NLx4uXrQStftX-nZlKxRi0StlJDBla7tHVGr99W_k9Qm-vd-y7zE-kX2o2A2nDlthJ3tcY44l7bNXoG9UuGcc4fzNxUl-K4qQM46bnJqu_FJpJKBvMorrNooMfC0OCzhqy-PnFThdaCreaEHe9pTWFE7Eh7Yt7AXKzBUTTTivSTkQM1q14o1COUi3v0Q4xCPw1k1H6ptVXTfJoC7a10ibaAD8IdKl_2Lo7eoiQXaL-rYqI5IuSF1G8lAN4" alt="Maki Lab Evening Combo" class="w-full h-full object-cover" data-stitch-original-src="a6a32943ea8e6bc3===../../images/signature_lab_combo.jpg">
               <span data-design-text-token="label-sm" class="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface font-label text-label-sm border border-outline-variant">12 pcs</span>
             </div>
             <div class="p-gutter-md flex flex-col gap-gutter-sm">
@@ -515,16 +528,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const lower = val.toLowerCase();
       const pill = document.getElementById('detected-zone-pill');
       const pin = document.getElementById('map-user-pin');
-      if (lower.includes('gibraltar') || lower.includes('main st') || lower.includes('campamento') || lower.includes('san roque')) {
+      const isZone2 = lower.includes('gibraltar') || lower.includes('main st') || lower.includes('campamento') || lower.includes('san roque') || lower.includes('alcaidesa') || lower.includes('sotogrande');
+      if (isZone2) {
         zoneMin = 35.00;
         pill.textContent = 'Zone 2: £30 / €35 Min';
         pill.className = 'px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm';
-        if (pin) pin.setAttribute('cy', '148');
+        if (pin) {
+          if (lower.includes('sotogrande')) {
+            pin.setAttribute('cx', '210');
+            pin.setAttribute('cy', '62');
+          } else if (lower.includes('alcaidesa')) {
+            pin.setAttribute('cx', '166');
+            pin.setAttribute('cy', '92');
+          } else if (lower.includes('campamento') || lower.includes('san roque')) {
+            pin.setAttribute('cx', '80');
+            pin.setAttribute('cy', '108');
+          } else {
+            pin.setAttribute('cx', '126');
+            pin.setAttribute('cy', '168');
+          }
+        }
       } else {
         zoneMin = 25.00;
         pill.textContent = 'Zone 1: €25 Min';
         pill.className = 'px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm';
-        if (pin) pin.setAttribute('cy', '62');
+        if (pin) {
+          pin.setAttribute('cx', '124');
+          pin.setAttribute('cy', '122');
+        }
       }
       updateProgress();
     }

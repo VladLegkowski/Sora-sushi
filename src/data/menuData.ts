@@ -1,7 +1,7 @@
 import { CartItem, MenuItem, Order, PaymentMethodMeta } from '../types';
 
 export const HERO_IMAGE_URL =
-  'https://lh3.googleusercontent.com/aida/ALJJyrBpzAcM1oljYrAT9y_v8uF2HeYc_IZleYS3tM-sxqkw47EKU7iDDIZ70DWk_LYVBsY1Dyy6Rb5NEBAVDrlAUgGdpQmF-JQIUruiVCe1s6aSsZ4EUBuxlPVBOq6ERgNjtIyNy2Tcr6MNsso_8uR6EOmw6rcDkk4djBDDx69OacLisInhBQ8ZOTFKrSV1hDnudEFyyQnLUA5sgMHDT_JHhu1TWGsk9Die30O4lJn6exkuUxJMB4RdTHT0g1iEoer-';
+  'https://lh3.googleusercontent.com/aida/ALJJyrCiX70rSMQHlH8dAm9ycMN48YTiAp_eKN81av-ibqsDod0HeTXze7XHeT9bpLTAKXEmlUhHmRek-OKDI0KYyK2Eo0imQ2UiQ_RR48jch2efj2r8GMeqL35IEU2owC_5FSdlnlMWg0PMiJ1xkPMxBqk3WR4M59BSW9C6d5wLmX7_qlpjdi9vc-Cey2pJffhNGkxe5El0H3vhKikpePVvsDsfX_6UmDY6aCb_K-TDuWkY_xQZW3h2tfEHDci7E21t';
 
 export const EUR_TO_GBP = 0.86;
 
@@ -16,7 +16,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 6.5,
     priceGbp: 5.6,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAVVPNOGkAuJMmnH8DYNjfRc5Cz2w_mSN1NM_BbhCa_N2PaV8gjy-0XSN64Gykb1pw-oC_KlTZVZn5UPvlOBjFpTQrGPtl3Jj5DNBKZXFQGdwqqOzmV59tj4dp89Gve6hcFKNDV2tNrcV9tINScxSUpgilWHcowfcRzBqFx5PLcIFyVJK01-FAG_4YjdXrAz0o290H--K5l1ro5J361Oq0g6i0t3nCLLSD8tS35PbQiMKK8KFylD_YL',
+      'https://lh3.googleusercontent.com/aida/ALJJyrBOpdy3F-KOg67HaucNqqO46cZSn2IqY0VR8efh5DbG96fhHCkfE8jmoSMqmTIKpBhf3ogh-3oNRFYxNJHXxeisdLzaBoS_yB1rjSrWwku4lOWb4IGRhpGKTJR2pabifLGaz-MOuc86eVDDg8Na9uhXsL8X7sYHrls54CPNOwnQuu_Mkg_CZwmpVkYKZamsM8mN3YXeW0uwwAy6J1VON2kZuUMXG_KyE4XAAg7ojxGK6c6Q1zyoX9jQ',
   },
   {
     id: 'avocado-maki',
@@ -28,7 +28,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 7.0,
     priceGbp: 6.0,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCu1uUefbTQB6FCZj0M58Qif4sSLr2jmybamH7ptIQeKmu3kvgKa0omEXDdfNx0SKofS_d433pPfSAKcKfDTERfnKhzx-qNuZgML8fsSE5E-C0cbyJLeCKhGeM37r6dRa8KsvCHONOWRWTIBHgW9c2A0xATsYc7vm1V1P5QkF3WRMoiDUj15ihqiqx5-ihAphOnl7nAEZzPMrzT34mAGqtl6bGEH3HpLYt7Gqw_RtXvjEQBI-sACg',
+      'https://lh3.googleusercontent.com/aida/ALJJyrCsWVAadxzWbEy235VFWdF699joKjX0lf4tViAyyUuaarB25kASCgDvzywV47A9eLeB4q7fZDOyMKUo4dlON24Ntqh_LKFqB6GFRBfjk9sa0jnsa9PmgkyvqujXCf9vEu0oGKH-eTzfmqz70SRSBBnZZCR0rV_FLj7JdwGbHjoyPbyt9VSTUh6hHJvMbSEQBQTATIWLDyfCL-aVeFGv-Fk4f3IFWWQ1RrEbKnsvUWFLsPXmcanbMQ',
   },
   {
     id: 'salmon-maki',
@@ -40,7 +40,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 9.5,
     priceGbp: 8.2,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCsZ4nMjX_lXwDl3cqnqHRX2zqUEP20avrX48_d8pZtJUJJlb67wBWTr4tlwwQ1k8d1ydYjAYzQj30oHY7IOe-jd-ce9WGEQBJjnuZ0cH0UJ-GemThdRO_9vHR4Uf_sAyQEEvjwqAkpBJ5aIncWWQVZeK_ATVXnyqpc4PBGSMmlUSiNeuNnZnCynUEjJ2GejiML4epf9CPmhNM8pdbR7wkgOsRonItROVRmDpYU9XWo4j5kX9ct',
+      'https://lh3.googleusercontent.com/aida/ALJJyrAE5J8fijU3mDrmHgXILiBd-1RGy94eK-fIPG_tUnpff6KAV6ipHhkrtKUcGFbWR-wTjw8Rx4HgVLGIOom61h57K7KqCbcTJa8rhYnUj0dwdNVR_2rf7NBHpMzkjSJEX1YTwcKDulKTd-zG_6r69cj-5cBBvGJF3oaewsJQmKffsxKbO9LZLG8RvN5cFwXlZyio1W9Fplm35L6nv4KgwkgI-6Quqp9VruHpr0q87tVN-W09k9Eg',
   },
   {
     id: 'tuna-tekka-maki',
@@ -52,7 +52,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 10.5,
     priceGbp: 9.0,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBBbF7wDX4liEzpEU2I2d6TSIJ5qGvNKwF-NjUQJv0-RJt6CUK_Vz6NJC8efXs7bujdeSUAm9t0kqKakxVGT8HI_6ejbJrCfZ2KTSXh-OtPiaWtnU1WbKlhd3cmJUav30zER2ugnpqZfFi8TjasoK3PLQlf1JJpNrMhS92az6-3TyYub5QPHKCz3yVHvsvm0b8kWEzDvlrna_AF1TcMeWuNxLsvI0S4DRGELeON64KVmN_oqQ',
+      'https://lh3.googleusercontent.com/aida/ALJJyrDL6XHf9-sooXIsVL44tbyszWXgaQCJa3ZyHDPLa7DZ5SXZQPtaIEspzwZYxH26PZqA7k1FUNjSksY2Qovp8KczwMDyoDAzCCovpS9ssTnEePAZlbBaIBi8KO7vc3A2_JgEInzNI6sJ-joL9DLyrDanajkCGOVzXa26dEio2HEU_O9AW-E9tIyL_N4r1bfi5H0x3jpPQYXuC4xFSUjRj8RWpNKuNzlX30Ke3qKBfhlcaIhxCQ',
   },
   {
     id: 'nigiri-duo',
@@ -64,7 +64,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 11.5,
     priceGbp: 9.9,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCeJDw8nVfm_RBqbOXGZaiKes09izUFNGkV6PbjWY1Suy2wc4BEBhQK7s9O1i75soN1FBKDrZTPhfkQ-1uxBE22bfz0g8Xch2TRKHOec6hFvTtvluaWJdzXQEHHBWmjccB-rfRceSEMbo66CBSXmAKNX2VWgIO-QaXFbsC-TSmJwQnKCQ4eROy5iDofyBe97Hcpf_pvC0fHTS18Ohxr2Prjqnr3owx2R7vxGxXcM37BId5DXA',
+      'https://lh3.googleusercontent.com/aida/ALJJyrCmHHGHvMTNIwDsY7np9ejfXJHPpww82kLVvLAN6WX9ZVSi27AUeD4kdL2BKsuhhoGtgxDcZoDCom8AuPRlCiU_VbG7viSYGWzDD7idR-36EnKj_8tZ5YynFN8IvzkNvGppWEqAgz1AqcXnic6IX6Ejd0Rnq_xxrIQfNKDuy51-NgwLSNSWo0Gm1m0wqKuC4aRugCc1k50O8DOSCbHf9zR9ml_kAvs1PTDbkuhE8UnBeOcpWA',
   },
   {
     id: 'dragon-roll',
@@ -76,7 +76,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 13.5,
     priceGbp: 11.6,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBH55P2qW7NrqSQ8SuODHQCAL7ouo5EAIQy2eyvzkOXirOj8c43vp4x6xPAY0vLL16OHn3SZnJzY3pjWkYWtO5ub8MbWdYaT7DFkzYlcUssTSfOFRk4mUvvZsxx_I7qIXGMwgY8-1amCiMBRr1d1IwL9gRHPjLyPV6daQIsICGbKhD2jRMXZAiRtpeWGL8WrhJjg8mXKsNv2cNlYYIv-kqYLDutgDzbuTGevpUo7GQV5vr1R-UmoZp4_vbnE7ksHBE',
+      'https://lh3.googleusercontent.com/aida/ALJJyrCRqZcKyYvtPEuY0Gs9K2RZV5XpWw8mEggKOHxEK_WQzgQGuuBVV-E3mlYAK4LAGylbI3L1i-xyURs4gBWlT63DT7KWpSQ9M0NCyWCS_hklUOy1QRjdoXbYAtr6Sk73xR0W8Qr0z5bVy4Sj6I3g-qVlAlMq0bzi42D-3PNDDe7hL98KGlUeLxKWWN3Mfbb9VIF9gdrGSfbzsVmI8o8_oZd_tTH49PP569UzJSICduVUIeOHEiHbGfu3OXvrLfRimSc',
   },
   {
     id: 'evening-combo',
@@ -88,7 +88,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceEur: 19.5,
     priceGbp: 16.8,
     imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCaXT0ZGsUqIXHeskjokC8k0ClYgfw1KjXHsIkEgU7f3LHaE1sTYTvUuWAUqCWNzvwbLX1VxhNaQwH-rLL3ao10zFIvK31Lh7b8wx5K8jH5SYcIk0s726vo1D5gDyOLiQYOkhGS-F92wkZHJbX5dA2munlL9CGEJud7R7YsQrmTCszD62ED3bK645mi7-wxiV1Ztp6_iuVWW0qH3L_S_5aySdjUciEGHDqD31jRwEpj5fL7D3-lltj-2LkUsbcp',
+      'https://lh3.googleusercontent.com/aida/ALJJyrCub9NLx4uXrQStftX-nZlKxRi0StlJDBla7tHVGr99W_k9Qm-vd-y7zE-kX2o2A2nDlthJ3tcY44l7bNXoG9UuGcc4fzNxUl-K4qQM46bnJqu_FJpJKBvMorrNooMfC0OCzhqy-PnFThdaCreaEHe9pTWFE7Eh7Yt7AXKzBUTTTivSTkQM1q14o1COUi3v0Q4xCPw1k1H6ptVXTfJoC7a10ibaAD8IdKl_2Lo7eoiQXaL-rYqI5IuSF1G8lAN4',
   },
 ];
 
@@ -188,5 +188,6 @@ export const INITIAL_ORDERS: Order[] = [
 export const QUICK_STREETS = [
   { label: 'Calle Real, La Línea', full: 'Calle Real 42, La Línea' },
   { label: 'Main St, Gibraltar', full: 'Main Street 118, Gibraltar' },
-  { label: 'Campamento (Outer)', full: 'Campamento, San Roque' },
+  { label: 'Alcaidesa', full: 'La Alcaidesa, San Roque' },
+  { label: 'Sotogrande', full: 'Paseo del Parque, Sotogrande' },
 ];

@@ -20,12 +20,16 @@ export function DeliveryZoneMapCard({
   zone2MinEur,
 }: DeliveryZoneMapCardProps) {
   const lower = address.toLowerCase();
-  const isCampamento = lower.includes('campamento') || lower.includes('san roque');
-  const pinCoords = isCampamento
-    ? { cx: 108, cy: 48, label: 'Campamento' }
-    : detectedZone === 2
-      ? { cx: 184, cy: 138, label: 'Gibraltar' }
-      : { cx: 158, cy: 56, label: 'La Línea' };
+  const pinCoords =
+    detectedZone === 2
+      ? lower.includes('sotogrande')
+        ? { cx: 210, cy: 62 }
+        : lower.includes('alcaidesa')
+          ? { cx: 166, cy: 92 }
+          : lower.includes('campamento') || lower.includes('san roque')
+            ? { cx: 80, cy: 108 }
+            : { cx: 126, cy: 168 }
+      : { cx: 124, cy: 122 };
 
   return (
     <div className="lg:col-span-5 rounded-2xl bg-surface-container-lowest border border-outline-variant p-4 md:p-5 flex flex-col gap-3 justify-between">
@@ -87,115 +91,165 @@ export function DeliveryZoneMapCard({
         </div>
       </div>
 
-      {/* Custom Embedded SVG Map of La Línea & Gibraltar */}
-      <div className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low h-44">
+      {/* Custom Embedded Map Centered on Campo de Gibraltar (Gibraltar to Sotogrande) */}
+      <div className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low h-48 md:h-52">
         <svg
-          viewBox="0 0 360 200"
+          viewBox="0 0 360 220"
           className="w-full h-full"
           role="img"
-          aria-label="Map of La Línea de la Concepción and Gibraltar delivery radius zones"
+          aria-label="Map of delivery zones from Gibraltar and La Línea through La Alcaidesa to Sotogrande"
         >
-          <rect width="360" height="200" fill="#E8EFEA" />
+          {/* Bay of Algeciras & Mediterranean Sea */}
+          <rect width="360" height="220" fill="#E8EFEA" />
+          {/* Coastline Landmass (San Roque, La Línea, Gibraltar Peninsula, Alcaidesa, Sotogrande) */}
           <path
-            d="M0,0 L360,0 L360,82 L245,88 L220,105 L205,142 L195,178 L178,185 L168,152 L175,112 L152,92 L95,102 L35,86 L0,94 Z"
+            d="M0,0 L360,0 L360,24 L298,36 L252,48 L212,64 L182,82 L164,96 L142,118 L134,138 L132,166 L128,192 L119,192 L118,164 L120,138 L104,122 L82,114 L52,126 L22,148 L0,162 Z"
             fill="#FAF9F6"
             stroke="#C7C6C4"
             strokeWidth="1.5"
           />
+          {/* Subtle Coastal Road (A-7 / N-340 corridor) */}
           <path
-            d="M90,25 L260,25 M110,50 L250,50 M140,10 L140,85 M185,10 L185,95 M225,15 L225,80"
+            d="M18,118 Q68,94 114,116 Q152,96 210,60 Q268,36 336,16"
+            fill="none"
             stroke="#E3E2E0"
-            strokeWidth="1"
+            strokeWidth="1.5"
           />
+          {/* Gibraltar Border Line */}
           <line
-            x1="158"
-            y1="96"
-            x2="212"
-            y2="96"
+            x1="115"
+            y1="143"
+            x2="137"
+            y2="143"
             stroke="#777775"
             strokeWidth="1.5"
-            strokeDasharray="3 3"
+            strokeDasharray="3 2"
           />
+
+          {/* Outer Circle: Zone 2 (Gibraltar, Alcaidesa & Sotogrande) */}
           <circle
-            cx="182"
-            cy="72"
-            r="88"
+            cx="128"
+            cy="126"
+            r="108"
             fill="#E86A58"
-            fillOpacity="0.14"
+            fillOpacity="0.12"
             stroke="#E86A58"
             strokeWidth="1.5"
             strokeDasharray="5 3"
           />
+          {/* Inner Circle: Zone 1 (5 km radius - La Línea) */}
           <circle
-            cx="182"
-            cy="72"
-            r="44"
+            cx="128"
+            cy="126"
+            r="22"
             fill="#2D4739"
             fillOpacity="0.18"
             stroke="#2D4739"
             strokeWidth="2"
           />
-          <circle cx="182" cy="72" r="6" fill="#2D4739" stroke="#FFFFFF" strokeWidth="2" />
+
+          {/* Area Markers */}
+          <circle cx="80" cy="108" r="2.5" fill="#777775" />
           <text
-            x="192"
-            y="70"
+            x="26"
+            y="102"
             fontFamily="Instrument Sans, sans-serif"
-            fontSize="10"
+            fontSize="8.5"
+            fontWeight="500"
+            fill="#464745"
+          >
+            San Roque
+          </text>
+
+          <circle cx="166" cy="92" r="3" fill="#E86A58" stroke="#FFFFFF" strokeWidth="1" />
+          <text
+            x="174"
+            y="95"
+            fontFamily="Instrument Sans, sans-serif"
+            fontSize="9"
+            fontWeight="600"
+            fill="#1A1A1A"
+          >
+            Alcaidesa
+          </text>
+
+          <circle cx="210" cy="62" r="3.5" fill="#E86A58" stroke="#FFFFFF" strokeWidth="1" />
+          <text
+            x="218"
+            y="65"
+            fontFamily="Instrument Sans, sans-serif"
+            fontSize="9.5"
+            fontWeight="600"
+            fill="#1A1A1A"
+          >
+            Sotogrande
+          </text>
+
+          {/* Kitchen Hub Pin (La Línea) */}
+          <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" strokeWidth="1.8" />
+          <text
+            x="137"
+            y="123"
+            fontFamily="Instrument Sans, sans-serif"
+            fontSize="9.5"
             fontWeight="600"
             fill="#1A1A1A"
           >
             Sora Sushi Kitchen
           </text>
           <text
-            x="192"
-            y="82"
+            x="137"
+            y="134"
             fontFamily="Instrument Sans, sans-serif"
-            fontSize="9"
+            fontSize="8.5"
             fill="#464745"
           >
             La Línea
           </text>
 
-          {/* Dynamic User Location Pin */}
+          {/* Gibraltar Base Label */}
+          <text
+            x="136"
+            y="172"
+            fontFamily="Instrument Sans, sans-serif"
+            fontSize="9.5"
+            fontWeight="600"
+            fill="#1A1A1A"
+          >
+            Gibraltar
+          </text>
+
+          {/* Active User Pin */}
           <circle
             cx={pinCoords.cx}
             cy={pinCoords.cy}
-            r="5.5"
+            r="5"
             fill="#E86A58"
             stroke="#FFFFFF"
             strokeWidth="1.5"
             className="transition-all duration-200"
           />
-          <text
-            x={pinCoords.cx + 9}
-            y={pinCoords.cy + 4}
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="10"
-            fontWeight="600"
-            fill="#1A1A1A"
-          >
-            {pinCoords.label}
-          </text>
 
+          {/* Radius Labels */}
           <text
-            x="150"
-            y="38"
+            x="96"
+            y="100"
             fontFamily="Red Hat Mono, monospace"
-            fontSize="9"
+            fontSize="8.5"
             fontWeight="500"
             fill="#2D4739"
           >
             5 km
           </text>
           <text
-            x="238"
-            y="20"
+            x="164"
+            y="34"
             fontFamily="Red Hat Mono, monospace"
-            fontSize="9"
+            fontSize="8.5"
             fontWeight="500"
             fill="#A6392C"
           >
-            10 km
+            Zone 2 · 18 km
           </text>
         </svg>
       </div>
@@ -220,7 +274,7 @@ export function DeliveryZoneMapCard({
           }`}
         >
           <span className="font-label text-[11px] font-semibold text-on-secondary-container">
-            Zone 2: Gibraltar &amp; Outer (10 km)
+            Zone 2: Gibraltar, Alcaidesa &amp; Sotogrande
           </span>
           <span className="font-mono text-[12px] font-medium text-on-secondary-container tabular-nums">
             £{zone2MinGbp} / €{zone2MinEur} Min

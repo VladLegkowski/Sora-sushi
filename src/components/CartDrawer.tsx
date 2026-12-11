@@ -239,7 +239,7 @@ export function CartDrawer({
                 <p className="font-body text-[12px] text-on-surface-variant truncate">
                   {detectedZone === 1
                     ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
-                    : `Zone 2: Gibraltar (£${zone2MinGbp} / €${activeZoneMinEur} min)`}{' '}
+                    : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (£${zone2MinGbp} / €${activeZoneMinEur} min)`}{' '}
                   · {address || 'Calle Real 42, La Línea'}
                 </p>
               </section>

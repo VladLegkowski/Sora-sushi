@@ -47,6 +47,8 @@ export function detectZoneFromAddress(address: string): DeliveryZoneId {
     lower.includes('main st') ||
     lower.includes('campamento') ||
     lower.includes('san roque') ||
+    lower.includes('alcaidesa') ||
+    lower.includes('sotogrande') ||
     lower.includes('europa') ||
     lower.includes('ocean village')
   ) {
