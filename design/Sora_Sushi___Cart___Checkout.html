@@ -1,0 +1,319 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sora Sushi — Cart &amp; Checkout</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2c9f10874e215672===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warm-off-white': '#FAF9F6',
+        'deep-charcoal': '#1A1A1A',
+        'nori-green': '#2D4739',
+        'on-nori-green': '#FFFFFF',
+        'salmon-coral': '#E86A58',
+        'on-salmon-coral': '#1A1A1A',
+        'primary': '#2D4739',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CCEAD6',
+        'on-primary-container': '#062014',
+        'secondary': '#E86A58',
+        'on-secondary': '#1A1A1A',
+        'secondary-container': '#FFEDEA',
+        'on-secondary-container': '#650904',
+        'surface': '#FAF9F6',
+        'on-surface': '#1A1A1A',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F1F1EE',
+        'surface-container': '#EBEAE6',
+        'surface-container-high': '#E3E2E0',
+        'on-surface-variant': '#464745',
+        'outline': '#777775',
+        'outline-variant': '#C7C6C4',
+        'success': '#2D4739',
+        'on-success': '#FFFFFF',
+        'success-container': '#DAF8E4',
+        'on-success-container': '#062014',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <!-- Dimmed Storefront Backdrop + Slide-Out Cart Drawer -->
+  <div class="min-h-screen max-w-md mx-auto bg-deep-charcoal/40 flex justify-end">
+
+    <aside class="min-h-screen w-full max-w-sm bg-surface flex flex-col border-l border-outline-variant">
+
+      <!-- Drawer Header -->
+      <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">shopping_bag</span>
+          <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Your Order</h1>
+          <span data-design-text-token="mono-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low font-mono text-mono-sm text-on-surface tabular-nums">2 items</span>
+        </div>
+        <button type="button" aria-label="Close cart" class="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-xl">
+
+        <!-- Zone Minimum Progress Bar -->
+        <section class="p-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant flex flex-col gap-gutter-sm" aria-label="Minimum order progress">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span id="min-order-msg" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Add €4.00 more to reach Zone 1 minimum
+            </span>
+            <span id="min-order-pct" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">84%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+            <div id="min-order-bar" class="h-full bg-primary rounded-full transition-all duration-state-change" style="width: 84%;"></div>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+            Zone 1: La Línea (€25.00 min) · Calle Real 42
+          </p>
+        </section>
+
+        <!-- Cart Items -->
+        <section class="flex flex-col gap-gutter-sm" aria-label="Cart items">
+          <h2 data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant uppercase tracking-wider">Items in Batch</h2>
+
+          <div class="rounded-md bg-surface-container-lowest border border-outline-variant divide-y divide-outline-variant">
+            <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Fresh Salmon Maki</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">8 pcs · €9.50 / £8.20</p>
+              </div>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" onclick="adjustQty(0, -1)" aria-label="Decrease quantity" class="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center font-mono text-mono-sm">-</button>
+                <span id="qty-0" data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums">1</span>
+                <button type="button" onclick="adjustQty(0, 1)" aria-label="Increase quantity" class="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center font-mono text-mono-sm">+</button>
+              </div>
+            </div>
+
+            <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Salmon &amp; Tuna Nigiri Duo</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">4 pcs · €11.50 / £9.90</p>
+              </div>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" onclick="adjustQty(1, -1)" aria-label="Decrease quantity" class="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center font-mono text-mono-sm">-</button>
+                <span id="qty-1" data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums">1</span>
+                <button type="button" onclick="adjustQty(1, 1)" aria-label="Increase quantity" class="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center font-mono text-mono-sm">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtotal Summary -->
+          <div class="flex items-center justify-between pt-gutter-xs px-gutter-xs">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Batch Subtotal</span>
+            <span id="cart-subtotal" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">€21.00 / £18.10</span>
+          </div>
+        </section>
+
+        <!-- Manual Peer-to-Peer Payment Selector -->
+        <section class="flex flex-col gap-gutter-sm" aria-label="Payment method">
+          <h2 data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant uppercase tracking-wider">Payment Method</h2>
+
+          <div class="grid grid-cols-2 gap-gutter-sm" role="radiogroup" aria-label="Select payment method">
+            <button type="button" role="radio" aria-checked="true" onclick="selectPayment(&#39;bizum&#39;, this)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="pay-opt rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-md flex items-center gap-gutter-sm text-left">
+              <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">smartphone</span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Bizum</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Instant ES</p>
+              </div>
+            </button>
+
+            <button type="button" role="radio" aria-checked="false" onclick="selectPayment(&#39;revolut&#39;, this)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="pay-opt rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center gap-gutter-sm text-left">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]" aria-hidden="true">currency_exchange</span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Revolut</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">EUR / GBP</p>
+              </div>
+            </button>
+
+            <button type="button" role="radio" aria-checked="false" onclick="selectPayment(&#39;paypal&#39;, this)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="pay-opt rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center gap-gutter-sm text-left">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]" aria-hidden="true">account_balance_wallet</span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">PayPal</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Friends &amp; Family</p>
+              </div>
+            </button>
+
+            <button type="button" role="radio" aria-checked="false" onclick="selectPayment(&#39;cash&#39;, this)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="pay-opt rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center gap-gutter-sm text-left">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]" aria-hidden="true">payments</span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Cash</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">On Delivery</p>
+              </div>
+            </button>
+          </div>
+
+          <!-- Digital Transfer Instruction Box -->
+          <div id="transfer-box" class="mt-gutter-xs p-gutter-md rounded-md bg-success-container border border-primary/25 flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span id="transfer-title" data-design-text-token="label-md" class="font-label text-label-md text-on-success-container">Send Bizum Transfer To:</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-success-container">Ref: #ML-408</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded bg-surface-container-lowest border border-outline-variant">
+              <span id="transfer-handle" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">+34 612 489 301</span>
+              <button type="button" onclick="copyHandle(this)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low text-on-surface font-label text-label-sm hover:bg-surface-container">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                <span id="copy-label" data-design-text-token="label-sm">Copy</span>
+              </button>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container">
+              Include order reference <span class="font-mono">#ML-408</span> in the note, then tap confirm below so our kitchen starts rolling.
+            </p>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Sticky Checkout Action -->
+      <footer class="sticky bottom-0 z-20 p-gutter-lg bg-surface border-t border-outline-variant">
+        <button id="confirm-order-btn" type="button" onclick="confirmOrder(this)" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full rounded bg-secondary text-on-secondary px-gutter-lg py-gutter-md flex items-center justify-center gap-gutter-sm font-label text-label-lg hover:opacity-90 active:scale-95 transition-transform duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">restaurant</span>
+          <span id="confirm-btn-label" data-design-text-token="label-lg">Confirm Order &amp; Notify Kitchen</span>
+        </button>
+      </footer>
+
+    </aside>
+  </div>
+
+  <script>
+    const items = [
+      { price: 9.50, qty: 1 },
+      { price: 11.50, qty: 1 }
+    ];
+    const zoneMin = 25.00;
+
+    function adjustQty(idx, delta) {
+      items[idx].qty = Math.max(0, items[idx].qty + delta);
+      document.getElementById('qty-' + idx).textContent = items[idx].qty;
+      const totalEur = items.reduce((s, i) => s + i.price * i.qty, 0);
+      const totalGbp = totalEur * 0.86;
+      document.getElementById('cart-subtotal').textContent = '€' + totalEur.toFixed(2) + ' / £' + totalGbp.toFixed(2);
+      const pct = Math.min(100, Math.round((totalEur / zoneMin) * 100));
+      const diff = Math.max(0, zoneMin - totalEur);
+      document.getElementById('min-order-pct').textContent = pct + '%';
+      document.getElementById('min-order-bar').style.width = pct + '%';
+      document.getElementById('min-order-msg').textContent = diff > 0
+        ? 'Add €' + diff.toFixed(2) + ' more to reach Zone 1 minimum'
+        : 'Zone 1 minimum reached — ready to roll!';
+    }
+
+    function selectPayment(method, btn) {
+      document.querySelectorAll('.pay-opt').forEach(el => {
+        el.className = 'pay-opt rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center gap-gutter-sm text-left';
+        el.setAttribute('aria-checked', 'false');
+      });
+      btn.className = 'pay-opt rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-md flex items-center gap-gutter-sm text-left';
+      btn.setAttribute('aria-checked', 'true');
+
+      const box = document.getElementById('transfer-box');
+      const title = document.getElementById('transfer-title');
+      const handle = document.getElementById('transfer-handle');
+      if (method === 'cash') {
+        box.classList.add('hidden');
+      } else {
+        box.classList.remove('hidden');
+        if (method === 'bizum') {
+          title.textContent = 'Send Bizum Transfer To:';
+          handle.textContent = '+34 612 489 301';
+        } else if (method === 'revolut') {
+          title.textContent = 'Send Revolut Transfer To:';
+          handle.textContent = '@sorasushi.gi';
+        } else if (method === 'paypal') {
+          title.textContent = 'Send PayPal Transfer To:';
+          handle.textContent = 'orders@sorasushi.es';
+        }
+      }
+      document.getElementById('copy-label').textContent = 'Copy';
+    }
+
+    function copyHandle() {
+      const text = document.getElementById('transfer-handle').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      document.getElementById('copy-label').textContent = 'Copied';
+    }
+
+    function confirmOrder(btn) {
+      document.getElementById('confirm-btn-label').textContent = 'Order Sent to Maki Lab Kitchen';
+      btn.className = 'w-full rounded bg-primary text-on-primary px-gutter-lg py-gutter-md flex items-center justify-center gap-gutter-sm font-label text-label-lg';
+    }
+  </script>
+
+
+</body></html>

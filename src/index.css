@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-warm-off-white: #FAF9F6;
+  --color-deep-charcoal: #1A1A1A;
+  --color-nori-green: #2D4739;
+  --color-on-nori-green: #FFFFFF;
+  --color-salmon-coral: #E86A58;
+  --color-on-salmon-coral: #1A1A1A;
+
+  --color-primary: #2D4739;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #CCEAD6;
+  --color-on-primary-container: #062014;
+
+  --color-secondary: #E86A58;
+  --color-on-secondary: #1A1A1A;
+  --color-secondary-container: #FFEDEA;
+  --color-on-secondary-container: #650904;
+
+  --color-surface: #FAF9F6;
+  --color-on-surface: #1A1A1A;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F1F1EE;
+  --color-surface-container: #EBEAE6;
+  --color-surface-container-high: #E3E2E0;
+  --color-on-surface-variant: #464745;
+
+  --color-outline: #777775;
+  --color-outline-variant: #C7C6C4;
+
+  --color-success: #2D4739;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DAF8E4;
+  --color-on-success-container: #062014;
+
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #410002;
+
+  --font-display: "Alata", sans-serif;
+  --font-headline: "Alata", sans-serif;
+  --font-title: "Instrument Sans", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Red Hat Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,467 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Banknote,
+  Check,
+  Copy,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Smartphone,
+  Utensils,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { PAYMENT_METHODS } from '../data/menuData';
+import { CartItem, DeliveryZoneId, Order, PaymentMethodId } from '../types';
+
+interface CartDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  isOpen: boolean;
+  cart: CartItem[];
+  cartCount: number;
+  cartTotalEur: number;
+  cartTotalGbp: number;
+  address: string;
+  detectedZone: DeliveryZoneId;
+  activeZoneMinEur: number;
+  zone1MinEur: number;
+  zone2MinGbp: number;
+  nextOrderRef: string;
+  onAdjustQty: (itemId: string, delta: number) => void;
+  onSubmitOrder: (payload: {
+    customerName: string;
+    customerEmail?: string;
+    paymentMethod: PaymentMethodId;
+    orderRef: string;
+  }) => Order;
+  onGoToAdmin: () => void;
+}
+
+const PAYMENT_ICON_MAP: Record<PaymentMethodId, typeof Smartphone> = {
+  bizum: Smartphone,
+  revolut: ArrowLeftRight,
+  paypal: Wallet,
+  cash: Banknote,
+};
+
+export function CartDrawer({
+  open,
+  onClose,
+  isOpen,
+  cart,
+  cartCount,
+  cartTotalEur,
+  cartTotalGbp,
+  address,
+  detectedZone,
+  activeZoneMinEur,
+  zone1MinEur,
+  zone2MinGbp,
+  nextOrderRef,
+  onAdjustQty,
+  onSubmitOrder,
+  onGoToAdmin,
+}: CartDrawerProps) {
+  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('bizum');
+  const [copied, setCopied] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [selectedPayment]);
+
+  if (!open) return null;
+
+  const pct = activeZoneMinEur > 0 ? Math.min(100, Math.round((cartTotalEur / activeZoneMinEur) * 100)) : 100;
+  const diff = Math.max(0, activeZoneMinEur - cartTotalEur);
+  const selectedPaymentMeta = PAYMENT_METHODS.find((m) => m.id === selectedPayment)!;
+
+  const handleCopy = () => {
+    if (!selectedPaymentMeta.handle) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(selectedPaymentMeta.handle).catch(() => {});
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleConfirm = () => {
+    if (!isOpen || cart.length === 0) return;
+    const order = onSubmitOrder({
+      customerName: customerName.trim() || 'Guest Customer',
+      customerEmail: customerEmail.trim() || undefined,
+      paymentMethod: selectedPayment,
+      orderRef: nextOrderRef,
+    });
+    setConfirmedOrder(order);
+  };
+
+  const handleClose = () => {
+    setConfirmedOrder(null);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Your Order">
+      <div
+        className="absolute inset-0 bg-deep-charcoal/50 transition-opacity"
+        onClick={handleClose}
+      />
+
+      <aside className="relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-full overflow-y-auto shadow-xl">
+        {/* Drawer Header */}
+        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-primary" aria-hidden="true" />
+            <h2 className="font-headline text-[18px] leading-[24px] text-on-surface">
+              Your Order
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[12px] text-on-surface tabular-nums">
+              {confirmedOrder ? 'Sent' : `${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close cart"
+            className="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        {confirmedOrder ? (
+          <div className="flex-1 p-5 flex flex-col justify-between gap-6">
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl bg-success-container border border-primary/25 p-5 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[12px] font-medium text-on-success-container">
+                    Ref: #{confirmedOrder.id}
+                  </span>
+                  <span className="font-label text-[11px] font-semibold text-on-success-container">
+                    Pending Payment Check
+                  </span>
+                </div>
+                <h3 className="font-headline text-[22px] leading-[28px] text-on-success-container">
+                  Order Sent to Sora Sushi Kitchen
+                </h3>
+                <p className="font-body text-[14px] leading-[20px] text-on-success-container/90">
+                  Our kitchen has received your order. Once your {confirmedOrder.paymentMethod.toUpperCase()} payment is verified in the Owner Panel, we will begin rolling your batch.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-surface-container-lowest border border-outline-variant p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-on-surface-variant">Customer</span>
+                  <span className="font-semibold text-on-surface">{confirmedOrder.customerName}</span>
+                </div>
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-on-surface-variant">Delivery Address</span>
+                  <span className="font-medium text-on-surface text-right max-w-[210px] truncate">
+                    {confirmedOrder.address}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-on-surface-variant">Zone</span>
+                  <span className="font-mono text-on-surface">Zone {confirmedOrder.zone}</span>
+                </div>
+                <div className="pt-2 border-t border-outline-variant flex flex-col gap-1">
+                  <span className="text-[12px] text-on-surface-variant">Items</span>
+                  <p className="text-[13px] font-medium text-on-surface">{confirmedOrder.itemsSummary}</p>
+                </div>
+                <div className="pt-2 border-t border-outline-variant flex items-center justify-between">
+                  <span className="text-[13px] text-on-surface-variant">Total</span>
+                  <span className="font-mono text-[14px] font-semibold text-on-surface tabular-nums">
+                    €{confirmedOrder.totalEur.toFixed(2)} / £{confirmedOrder.totalGbp.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  onGoToAdmin();
+                }}
+                className="w-full rounded-[10px] bg-primary text-on-primary px-4 py-3 font-label text-[14px] font-semibold hover:opacity-90 transition-opacity"
+              >
+                Verify in Owner Panel
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="w-full rounded-[10px] bg-surface-container-low border border-outline-variant text-on-surface px-4 py-2.5 font-label text-[13px] font-semibold hover:bg-surface-container transition-colors"
+              >
+                Back to Storefront
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <main className="flex-1 p-4 flex flex-col gap-5">
+              {/* Zone Minimum Progress Bar */}
+              <section
+                className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-2"
+                aria-label="Minimum order progress"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-[12px] font-semibold text-on-surface">
+                    {diff > 0
+                      ? `Add €${diff.toFixed(2)} more to reach Zone ${detectedZone} minimum`
+                      : `Zone ${detectedZone} minimum reached — ready to roll!`}
+                  </span>
+                  <span className="font-mono text-[12px] font-medium text-primary tabular-nums shrink-0">
+                    {pct}%
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-200"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p className="font-body text-[12px] text-on-surface-variant truncate">
+                  {detectedZone === 1
+                    ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
+                    : `Zone 2: Gibraltar (£${zone2MinGbp} / €${activeZoneMinEur} min)`}{' '}
+                  · {address || 'Calle Real 42, La Línea'}
+                </p>
+              </section>
+
+              {/* Cart Items */}
+              <section className="flex flex-col gap-2" aria-label="Cart items">
+                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Items in Batch
+                </h3>
+
+                {cart.length === 0 ? (
+                  <div className="rounded-xl bg-surface-container-lowest border border-outline-variant p-6 text-center flex flex-col items-center gap-2">
+                    <p className="font-title text-[15px] font-semibold text-on-surface">
+                      Your batch is empty
+                    </p>
+                    <p className="font-body text-[13px] text-on-surface-variant">
+                      Add fresh maki, nigiri, or signature rolls from tonight&apos;s menu.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleClose}
+                      className="mt-2 px-4 py-2 rounded-[8px] bg-primary text-on-primary font-label text-[12px] font-semibold hover:opacity-90"
+                    >
+                      Browse Menu
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-surface-container-lowest border border-outline-variant divide-y divide-outline-variant">
+                    {cart.map((item) => (
+                      <div
+                        key={item.itemId}
+                        className="p-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <p className="font-title text-[15px] leading-[20px] font-semibold text-on-surface truncate">
+                            {item.name}
+                          </p>
+                          <p className="font-body text-[12px] text-on-surface-variant tabular-nums">
+                            {item.pieces} pcs · €{item.priceEur.toFixed(2)} / £{item.priceGbp.toFixed(2)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onAdjustQty(item.itemId, -1)}
+                            aria-label={`Decrease quantity of ${item.name}`}
+                            className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container"
+                          >
+                            <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <span className="font-mono text-[14px] font-medium tabular-nums min-w-[18px] text-center">
+                            {item.qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onAdjustQty(item.itemId, 1)}
+                            aria-label={`Increase quantity of ${item.name}`}
+                            className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container"
+                          >
+                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1 px-1">
+                  <span className="font-body text-[14px] text-on-surface-variant">
+                    Batch Subtotal
+                  </span>
+                  <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums">
+                    €{cartTotalEur.toFixed(2)} / £{cartTotalGbp.toFixed(2)}
+                  </span>
+                </div>
+              </section>
+
+              {/* Customer Contact */}
+              <section className="flex flex-col gap-2" aria-label="Customer details">
+                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Delivery Contact
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Your name (e.g. Elena Ruiz)"
+                    aria-label="Customer name"
+                    className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Email for confirmation"
+                    aria-label="Customer email"
+                    className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              </section>
+
+              {/* Manual Peer-to-Peer Payment Selector */}
+              <section className="flex flex-col gap-2" aria-label="Payment method">
+                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Payment Method
+                </h3>
+
+                <div
+                  className="grid grid-cols-2 gap-2"
+                  role="radiogroup"
+                  aria-label="Select payment method"
+                >
+                  {PAYMENT_METHODS.map((method) => {
+                    const active = selectedPayment === method.id;
+                    const Icon = PAYMENT_ICON_MAP[method.id];
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setSelectedPayment(method.id)}
+                        className={`rounded-xl bg-surface-container-lowest p-3 flex items-center gap-2.5 text-left transition-colors ${
+                          active
+                            ? 'border-2 border-primary'
+                            : 'border border-outline-variant hover:bg-surface-container-low/60'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-5 h-5 shrink-0 ${
+                            active ? 'text-primary' : 'text-on-surface-variant'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-label text-[13px] font-semibold text-on-surface leading-tight">
+                            {method.name}
+                          </p>
+                          <p className="font-body text-[11px] text-on-surface-variant truncate">
+                            {method.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Digital Transfer Instruction Box */}
+                {selectedPayment !== 'cash' ? (
+                  <div className="mt-1 p-3.5 rounded-xl bg-success-container border border-primary/25 flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-[12px] font-semibold text-on-success-container">
+                        {selectedPaymentMeta.transferTitle}
+                      </span>
+                      <span className="font-mono text-[12px] font-medium text-on-success-container tabular-nums">
+                        Ref: #{nextOrderRef}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 p-2 rounded-[8px] bg-surface-container-lowest border border-outline-variant">
+                      <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums truncate">
+                        {selectedPaymentMeta.handle}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-surface-container-low text-on-surface font-label text-[11px] font-semibold hover:bg-surface-container shrink-0"
+                      >
+                        {copied ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <p className="font-body text-[12px] leading-[16px] text-on-success-container">
+                      Include order reference <span className="font-mono">#{nextOrderRef}</span> in the note, then tap confirm below so our kitchen starts rolling.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-1 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                    <p className="font-body text-[12px] leading-[16px] text-on-surface-variant">
+                      Pay in EUR or GBP cash directly to your courier upon delivery. Reference:{' '}
+                      <span className="font-mono text-on-surface">#{nextOrderRef}</span>.
+                    </p>
+                  </div>
+                )}
+              </section>
+            </main>
+
+            {/* Sticky Checkout Action */}
+            <footer className="sticky bottom-0 z-20 p-4 bg-surface border-t border-outline-variant">
+              <button
+                type="button"
+                disabled={!isOpen || cart.length === 0}
+                onClick={handleConfirm}
+                className={`w-full rounded-[10px] px-4 py-3 flex items-center justify-center gap-2 font-label text-[14px] font-semibold transition-all duration-150 ${
+                  !isOpen || cart.length === 0
+                    ? 'bg-surface-container text-on-surface-variant cursor-not-allowed'
+                    : 'bg-secondary text-on-secondary hover:opacity-90 active:scale-[0.99]'
+                }`}
+              >
+                <Utensils className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {!isOpen
+                    ? 'Kitchen Paused — Back Tomorrow'
+                    : 'Confirm Order & Notify Kitchen'}
+                </span>
+              </button>
+            </footer>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}

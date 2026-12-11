@@ -1,0 +1,6 @@
+{
+  "name": "Sora Sushi",
+  "description": "Artisan sushi storefront, interactive delivery zone map, peer-to-peer checkout drawer, and owner kitchen control panel for La Línea and Gibraltar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
