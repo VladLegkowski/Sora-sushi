@@ -104,7 +104,7 @@ function writeSessionPin(pin: string | null) {
 }
 
 function randomOrderRef(): string {
-  return `ML-${1000 + Math.floor(Math.random() * 9000)}`;
+  return `ML-${100000 + Math.floor(Math.random() * 900000)}`;
 }
 
 function finiteOrDefault(value: unknown, fallback: number): number {
