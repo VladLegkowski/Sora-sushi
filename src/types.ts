@@ -10,6 +10,8 @@ export interface MenuItem {
   priceEur: number;
   priceGbp: number;
   imageUrl: string;
+  isAvailable: boolean;
+  sortOrder: number;
 }
 
 export interface CartItem {
@@ -22,6 +24,20 @@ export interface CartItem {
 }
 
 export type DeliveryZoneId = 1 | 2;
+
+export type DeliveryTownId =
+  | 'la-linea'
+  | 'gibraltar'
+  | 'san-roque'
+  | 'alcaidesa'
+  | 'sotogrande';
+
+export interface DeliveryTownInfo {
+  id: DeliveryTownId;
+  label: string;
+  full: string;
+  zone: DeliveryZoneId;
+}
 
 export interface DeliveryZoneInfo {
   id: DeliveryZoneId;
@@ -41,7 +57,12 @@ export interface PaymentMethodMeta {
   handle?: string;
 }
 
-export type OrderStatus = 'pending' | 'verified';
+export type OrderStatus =
+  | 'pending'
+  | 'accepted'
+  | 'out_for_delivery'
+  | 'fulfilled'
+  | 'rejected';
 
 export interface Order {
   id: string;
@@ -55,6 +76,7 @@ export interface Order {
   totalGbp: number;
   currencyDisplay: 'EUR' | 'GBP';
   status: OrderStatus;
+  isPaid: boolean;
   createdAt: string;
 }
 
@@ -62,4 +84,5 @@ export interface StoreSettings {
   isOpen: boolean;
   zone1MinEur: number;
   zone2MinGbp: number;
+  pausedTowns: DeliveryTownId[];
 }

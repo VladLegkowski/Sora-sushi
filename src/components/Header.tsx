@@ -44,7 +44,7 @@ export function Header({
             S
           </span>
           <span className="font-headline text-[18px] text-on-surface tracking-tight">
-            Sora Sushi
+            Secret Sushi Kitchen
           </span>
         </button>
 

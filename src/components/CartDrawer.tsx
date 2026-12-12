@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Banknote,
@@ -12,23 +12,32 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { PAYMENT_METHODS } from '../data/menuData';
-import { CartItem, DeliveryZoneId, Order, PaymentMethodId } from '../types';
+import { PAYMENT_METHODS, DELIVERY_TOWNS } from '../data/menuData';
+import {
+  CartItem,
+  DeliveryTownId,
+  MenuItem,
+  Order,
+  PaymentMethodId,
+} from '../types';
+import { detectTownFromAddress } from '../store/useStoreState';
 
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
   isOpen: boolean;
+  menuItems: MenuItem[];
   cart: CartItem[];
   cartCount: number;
   cartTotalEur: number;
   cartTotalGbp: number;
   address: string;
   onChangeAddress: (next: string) => void;
-  detectedZone: DeliveryZoneId;
+  detectedZone: number;
   activeZoneMinEur: number;
   zone1MinEur: number;
   zone2MinGbp: number;
+  pausedTowns: DeliveryTownId[];
   nextOrderRef: string;
   onAdjustQty: (itemId: string, delta: number) => void;
   onSubmitOrder: (payload: {
@@ -50,6 +59,7 @@ export function CartDrawer({
   open,
   onClose,
   isOpen,
+  menuItems,
   cart,
   cartCount,
   cartTotalEur,
@@ -60,6 +70,7 @@ export function CartDrawer({
   activeZoneMinEur,
   zone1MinEur,
   zone2MinGbp,
+  pausedTowns,
   nextOrderRef,
   onAdjustQty,
   onSubmitOrder,
@@ -71,6 +82,8 @@ export function CartDrawer({
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [closedNotice, setClosedNotice] = useState(false);
+  const [soldOutNotice, setSoldOutNotice] = useState<string | null>(null);
+  const soldOutTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +93,30 @@ export function CartDrawer({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
+
+  // If an item in the cart was 86'd (or deleted) while the drawer was open,
+  // drop it from the cart and show a brief notice.
+  useEffect(() => {
+    if (!open) {
+      setSoldOutNotice(null);
+      return;
+    }
+    const soldOut = cart.filter((c) => {
+      const menuItem = menuItems.find((m) => m.id === c.itemId);
+      return menuItem ? !menuItem.isAvailable : false;
+    });
+    if (soldOut.length === 0) return;
+    soldOut.forEach((c) => onAdjustQty(c.itemId, -c.qty));
+    setSoldOutNotice(soldOut.map((c) => c.name).join(', '));
+    if (soldOutTimerRef.current) window.clearTimeout(soldOutTimerRef.current);
+    soldOutTimerRef.current = window.setTimeout(() => setSoldOutNotice(null), 5000);
+  }, [open, menuItems, cart, onAdjustQty]);
+
+  useEffect(() => {
+    return () => {
+      if (soldOutTimerRef.current) window.clearTimeout(soldOutTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setCopied(false);
@@ -94,6 +131,15 @@ export function CartDrawer({
   const pct = activeZoneMinEur > 0 ? Math.min(100, Math.round((cartTotalEur / activeZoneMinEur) * 100)) : 100;
   const diff = Math.max(0, activeZoneMinEur - cartTotalEur);
   const selectedPaymentMeta = PAYMENT_METHODS.find((m) => m.id === selectedPayment)!;
+  const hasSoldOutItem = cart.some((c) =>
+    menuItems.some((m) => m.id === c.itemId && !m.isAvailable)
+  );
+  // Town-level enforcement: fall back to La Línea / Zone 1 when the customer
+  // typed a local street without naming their town.
+  const detectedTown: DeliveryTownId = detectTownFromAddress(address) ?? 'la-linea';
+  const detectedTownLabel =
+    DELIVERY_TOWNS.find((t) => t.id === detectedTown)?.label ?? 'La Línea';
+  const isSelectedTownOpen = !pausedTowns.includes(detectedTown);
 
   const handleCopy = () => {
     if (!selectedPaymentMeta.handle) return;
@@ -105,7 +151,7 @@ export function CartDrawer({
   };
 
   const handleConfirm = async () => {
-    if (!isOpen || cart.length === 0 || address.trim() === '' || submitting) return;
+    if (!isOpen || cart.length === 0 || hasSoldOutItem || address.trim() === '' || customerPhone.trim() === '' || submitting || !isSelectedTownOpen) return;
     setSubmitting(true);
     setClosedNotice(false);
     const order = await onSubmitOrder({
@@ -179,7 +225,7 @@ export function CartDrawer({
                   </span>
                 </div>
                 <h3 className="font-headline text-[22px] leading-[28px] text-on-success-container">
-                  Order Sent to Sora Sushi Kitchen
+                  Order Sent to Secret Sushi Kitchen
                 </h3>
                 <p className="font-body text-[14px] leading-[20px] text-on-success-container/90">
                   Our kitchen has received your order. Once your {confirmedOrder.paymentMethod.toUpperCase()} payment is verified in the Owner Panel, we will begin rolling your batch.
@@ -249,11 +295,20 @@ export function CartDrawer({
                   />
                 </div>
                 <p className="font-body text-[12px] text-on-surface-variant truncate">
-                  {detectedZone === 1
-                    ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
-                    : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (£${zone2MinGbp} / €${activeZoneMinEur} min)`}{' '}
+                    {detectedZone === 1
+                      ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
+                      : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (€${activeZoneMinEur.toFixed(2)} / £${zone2MinGbp} min)`}{' '}
                   · {address.trim() || 'Enter your address below'}
                 </p>
+                {!isSelectedTownOpen && (
+                  <div
+                    role="alert"
+                    className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2 font-label text-[12px] font-semibold leading-[16px]"
+                  >
+                    Busy night in the kitchen — deliveries to {detectedTownLabel} are paused
+                    tonight.
+                  </div>
+                )}
               </section>
 
               {/* Cart Items */}
@@ -350,7 +405,7 @@ export function CartDrawer({
                     autoComplete="tel"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Mobile (e.g. +34 600 123 456)"
+                    placeholder="Mobile / WhatsApp (e.g. +34 600 123 456)"
                     aria-label="Mobile phone number"
                     className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
@@ -473,12 +528,47 @@ export function CartDrawer({
                   <span>Sorry, tonight&apos;s batch just closed for new orders.</span>
                 </div>
               )}
+              {soldOutNotice && (
+                <div
+                  role="alert"
+                  className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2.5 flex items-center gap-2 font-label text-[12px] font-semibold"
+                >
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Sold out just now — removed from your order: {soldOutNotice}</span>
+                </div>
+              )}
+              {!isSelectedTownOpen && (
+                <div
+                  role="alert"
+                  className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2.5 flex items-center gap-2 font-label text-[12px] font-semibold"
+                >
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Busy night in the kitchen — deliveries to {detectedTownLabel} are paused
+                    tonight.
+                  </span>
+                </div>
+              )}
               <button
                 type="button"
-                disabled={!isOpen || cart.length === 0 || address.trim() === '' || submitting}
+                disabled={
+                  !isOpen ||
+                  cart.length === 0 ||
+                  hasSoldOutItem ||
+                  !isSelectedTownOpen ||
+                  address.trim() === '' ||
+                  customerPhone.trim() === '' ||
+                  submitting
+                }
                 onClick={handleConfirm}
                 className={`w-full rounded-[10px] px-4 py-3 flex items-center justify-center gap-2 font-label text-[14px] font-semibold transition-all duration-150 ${
-                  !isOpen || cart.length === 0 || address.trim() === '' || submitting
+                  !isOpen ||
+                  cart.length === 0 ||
+                  hasSoldOutItem ||
+                  !isSelectedTownOpen ||
+                  address.trim() === '' ||
+                  customerPhone.trim() === '' ||
+                  submitting
                     ? 'bg-surface-container text-on-surface-variant cursor-not-allowed'
                     : 'bg-secondary text-on-secondary hover:opacity-90 active:scale-[0.99]'
                 }`}
@@ -487,9 +577,13 @@ export function CartDrawer({
                 <span>
                   {!isOpen
                     ? 'Kitchen Paused — Back Tomorrow'
-                    : submitting
-                      ? 'Sending Order…'
-                      : 'Confirm Order & Notify Kitchen'}
+                    : !isSelectedTownOpen
+                      ? `${detectedTownLabel} Paused Tonight`
+                      : hasSoldOutItem
+                        ? 'Sold Out Item in Batch'
+                        : submitting
+                          ? 'Sending Order…'
+                          : 'Confirm Order & Notify Kitchen'}
                 </span>
               </button>
             </footer>

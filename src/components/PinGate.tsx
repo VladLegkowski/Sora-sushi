@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { unlockAudioContext } from '../utils/notificationSound';
 
 interface PinGateProps {
   onBack: () => void;
@@ -15,6 +16,8 @@ export function PinGate({ onBack, onSubmitPin }: PinGateProps) {
     if (!pin || submitting) return;
     setSubmitting(true);
     setError(false);
+    // User gesture: unlock browser audio for the whole kitchen shift.
+    unlockAudioContext();
     const ok = await onSubmitPin(pin);
     setSubmitting(false);
     if (!ok) {

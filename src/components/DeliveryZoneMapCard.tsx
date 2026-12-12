@@ -1,5 +1,15 @@
-import { QUICK_STREETS } from '../data/menuData';
-import { DeliveryZoneId } from '../types';
+import { useState } from 'react';
+import { DELIVERY_TOWNS } from '../data/menuData';
+import { DeliveryTownId, DeliveryZoneId } from '../types';
+import { detectTownFromAddress } from '../store/useStoreState';
+
+const ZONE2_TOWN_IDS: DeliveryTownId[] = DELIVERY_TOWNS
+  .filter((t) => t.zone === 2)
+  .map((t) => t.id);
+
+function townPausedNotice(label: string): string {
+  return `Busy night in the kitchen! We've temporarily paused deliveries to ${label} tonight.`;
+}
 
 interface DeliveryZoneMapCardProps {
   /** Text used for zone detection: the selected quick street, or the typed address. */
@@ -9,7 +19,38 @@ interface DeliveryZoneMapCardProps {
   zone1MinEur: number;
   zone2MinGbp: number;
   zone2MinEur: number;
+  pausedTowns: DeliveryTownId[];
 }
+
+// Map coordinates (marker dot + label block) for each town on the SVG map.
+const TOWN_MAP_COORDS: Record<
+  DeliveryTownId,
+  {
+    dot: { cx: number; cy: number };
+    label: { x: number; y: number; text: string; size: number };
+  }
+> = {
+  'la-linea': {
+    dot: { cx: 128, cy: 126 },
+    label: { x: 137, y: 123, text: 'Secret Sushi Kitchen', size: 9.5 },
+  },
+  gibraltar: {
+    dot: { cx: 126, cy: 168 },
+    label: { x: 136, y: 172, text: 'Gibraltar', size: 9.5 },
+  },
+  'san-roque': {
+    dot: { cx: 80, cy: 108 },
+    label: { x: 26, y: 102, text: 'San Roque', size: 8.5 },
+  },
+  alcaidesa: {
+    dot: { cx: 166, cy: 92 },
+    label: { x: 174, y: 95, text: 'Alcaidesa / San Roque Club', size: 9 },
+  },
+  sotogrande: {
+    dot: { cx: 210, cy: 62 },
+    label: { x: 218, y: 65, text: 'Sotogrande', size: 9.5 },
+  },
+};
 
 export function DeliveryZoneMapCard({
   zoneSource,
@@ -18,7 +59,9 @@ export function DeliveryZoneMapCard({
   zone1MinEur,
   zone2MinGbp,
   zone2MinEur,
+  pausedTowns,
 }: DeliveryZoneMapCardProps) {
+  const [tooltipTown, setTooltipTown] = useState<DeliveryTownId | null>(null);
   const lower = zoneSource.toLowerCase();
   const pinCoords =
     detectedZone === 2
@@ -30,6 +73,9 @@ export function DeliveryZoneMapCard({
             ? { cx: 80, cy: 108 }
             : { cx: 126, cy: 168 }
       : { cx: 124, cy: 122 };
+
+  const zona1Paused = pausedTowns.includes('la-linea');
+  const zone2Paused = ZONE2_TOWN_IDS.every((id) => pausedTowns.includes(id));
 
   return (
     <div className="lg:col-span-5 rounded-2xl bg-surface-container-lowest border border-outline-variant p-4 md:p-5 flex flex-col gap-3 justify-between">
@@ -46,27 +92,69 @@ export function DeliveryZoneMapCard({
             }`}
           >
             {detectedZone === 2
-              ? `Zone 2: £${zone2MinGbp} / €${zone2MinEur} Min`
+              ? `Zone 2: €${zone2MinEur} / £${zone2MinGbp} Min`
               : `Zone 1: €${zone1MinEur} Min`}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_STREETS.map((street) => {
-            const isSelected = zoneSource.toLowerCase() === street.full.toLowerCase();
+          {DELIVERY_TOWNS.map((town) => {
+            const isSelected = zoneSource.toLowerCase() === town.full.toLowerCase();
+            const isTownPaused = pausedTowns.includes(town.id);
+            const notice = townPausedNotice(town.label);
+            const showTooltip = isTownPaused && tooltipTown === town.id;
             return (
               <button
-                key={street.full}
+                key={town.id}
                 type="button"
-                onClick={() => onSelectZone(isSelected ? null : street.full)}
+                onClick={() => {
+                  if (isTownPaused) {
+                    // Tap / click: show (or keep) the paused explanation bubble.
+                    setTooltipTown(town.id);
+                    return;
+                  }
+                  setTooltipTown(null);
+                  onSelectZone(isSelected ? null : town.full);
+                }}
+                onMouseEnter={() => {
+                  if (isTownPaused) setTooltipTown(town.id);
+                }}
+                onMouseLeave={() => {
+                  if (tooltipTown === town.id) setTooltipTown(null);
+                }}
+                onFocus={() => {
+                  if (isTownPaused) setTooltipTown(town.id);
+                }}
+                onBlur={() => {
+                  if (tooltipTown === town.id) setTooltipTown(null);
+                }}
                 aria-pressed={isSelected}
-                className={`px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-primary-container border-primary/40 text-on-primary-container'
-                    : 'bg-surface-container-low border-outline-variant text-on-surface hover:bg-surface-container'
+                aria-describedby={showTooltip ? `paused-town-tooltip-${town.id}` : undefined}
+                className={`relative px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  isTownPaused
+                    ? 'bg-surface-container-low border-outline-variant text-on-surface-variant cursor-not-allowed'
+                    : isSelected
+                      ? 'bg-primary-container border-primary/40 text-on-primary-container'
+                      : 'bg-surface-container-low border-outline-variant text-on-surface hover:bg-surface-container'
                 }`}
               >
-                {street.label}
+                <span className={isTownPaused ? 'opacity-60' : undefined}>
+                  {town.label}
+                  {isTownPaused && (
+                    <span className="ml-1.5 font-label text-[9px] font-bold uppercase tracking-wider text-error">
+                      Paused
+                    </span>
+                  )}
+                </span>
+                {showTooltip && (
+                  <span
+                    id={`paused-town-tooltip-${town.id}`}
+                    role="tooltip"
+                    className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-64 sm:w-72 -translate-x-1/2 rounded-lg border border-outline-variant bg-on-surface px-3 py-2 font-body text-[12px] font-medium leading-[17px] text-surface shadow-xl normal-case whitespace-normal text-left"
+                  >
+                    {notice}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -114,10 +202,11 @@ export function DeliveryZoneMapCard({
             cy="126"
             r="108"
             fill="#E86A58"
-            fillOpacity="0.12"
+            fillOpacity={zone2Paused ? 0.04 : 0.12}
             stroke="#E86A58"
-            strokeWidth="1.5"
+            strokeWidth={zone2Paused ? 0.75 : 1.5}
             strokeDasharray="5 3"
+            opacity={zone2Paused ? 0.3 : 1}
           />
           {/* Inner Circle: Zone 1 (5 km radius - La Línea) */}
           <circle
@@ -125,82 +214,65 @@ export function DeliveryZoneMapCard({
             cy="126"
             r="22"
             fill="#2D4739"
-            fillOpacity="0.18"
+            fillOpacity={zona1Paused ? 0.06 : 0.18}
             stroke="#2D4739"
-            strokeWidth="2"
+            strokeWidth={zona1Paused ? 0.75 : 2}
+            opacity={zona1Paused ? 0.35 : 1}
           />
 
-          {/* Area Markers */}
-          <circle cx="80" cy="108" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
-          <text
-            x="26"
-            y="102"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="8.5"
-            fontWeight="500"
-            fill="#464745"
-          >
-            San Roque
-          </text>
+          {/* Area Markers — dimmed when their town is paused */}
+          {(['san-roque', 'alcaidesa', 'sotogrande', 'gibraltar'] as DeliveryTownId[]).map(
+            (townId) => {
+              const coords = TOWN_MAP_COORDS[townId];
+              const dimmed = pausedTowns.includes(townId);
+              return (
+                <g key={townId} opacity={dimmed ? 0.3 : 1}>
+                  <circle
+                    cx={coords.dot.cx}
+                    cy={coords.dot.cy}
+                    r="3.5"
+                    fill="#777775"
+                    stroke="#FFFFFF"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={coords.label.x}
+                    y={coords.label.y}
+                    fontFamily="Instrument Sans, sans-serif"
+                    fontSize={coords.label.size}
+                    fontWeight="600"
+                    fill="#1A1A1A"
+                  >
+                    {coords.label.text}
+                  </text>
+                </g>
+              );
+            }
+          )}
 
-          <circle cx="166" cy="92" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
-          <text
-            x="174"
-            y="95"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="9"
-            fontWeight="600"
-            fill="#1A1A1A"
-          >
-            Alcaidesa / San Roque Club
-          </text>
-
-          <circle cx="210" cy="62" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
-          <text
-            x="218"
-            y="65"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="9.5"
-            fontWeight="600"
-            fill="#1A1A1A"
-          >
-            Sotogrande
-          </text>
-
-          {/* Kitchen Hub Pin (La Línea) */}
-          <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" strokeWidth="1.8" />
-          <text
-            x="137"
-            y="123"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="9.5"
-            fontWeight="600"
-            fill="#1A1A1A"
-          >
-            Sora Sushi Kitchen
-          </text>
-          <text
-            x="137"
-            y="134"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="8.5"
-            fill="#464745"
-          >
-            La Línea
-          </text>
-
-          {/* Gibraltar Base Label */}
-          <circle cx="126" cy="168" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
-          <text
-            x="136"
-            y="172"
-            fontFamily="Instrument Sans, sans-serif"
-            fontSize="9.5"
-            fontWeight="600"
-            fill="#1A1A1A"
-          >
-            Gibraltar
-          </text>
+          {/* Kitchen Hub Pin (La Línea) — dimmed when La Línea is paused */}
+          <g opacity={zona1Paused ? 0.3 : 1}>
+            <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" strokeWidth="1.8" />
+            <text
+              x="137"
+              y="123"
+              fontFamily="Instrument Sans, sans-serif"
+              fontSize="9.5"
+              fontWeight="600"
+              fill="#1A1A1A"
+            >
+              Secret Sushi Kitchen
+            </text>
+            <text
+              x="137"
+              y="134"
+              fontFamily="Instrument Sans, sans-serif"
+              fontSize="8.5"
+              fill="#464745"
+            >
+              La Línea
+            </text>
+          </g>
 
           {/* Active User Pin */}
           <circle
@@ -231,6 +303,7 @@ export function DeliveryZoneMapCard({
             fontSize="8.5"
             fontWeight="500"
             fill="#A6392C"
+            opacity={zone2Paused ? 0.35 : 1}
           >
             Zone 2 · 18 km
           </text>
@@ -240,27 +313,71 @@ export function DeliveryZoneMapCard({
       {/* Zone Legend */}
       <div className="grid grid-cols-1 gap-1.5">
         <div
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-success-container border ${
-            detectedZone === 1 ? 'border-primary/60' : 'border-primary/20'
+          title={
+            !zona1Paused
+              ? `Zone 1: La Línea — €${zone1MinEur} minimum`
+              : `Zone 1 is paused tonight. ${townPausedNotice('La Línea')}`
+          }
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] border ${
+            zona1Paused
+              ? 'bg-surface-container-low border-outline-variant opacity-60'
+              : detectedZone === 1
+                ? 'bg-success-container border-primary/60'
+                : 'bg-success-container border-primary/20'
           }`}
         >
-          <span className="font-label text-[11px] font-semibold text-on-success-container">
+          <span
+            className={`font-label text-[11px] font-semibold ${
+              zona1Paused ? 'text-on-surface-variant' : 'text-on-success-container'
+            }`}
+          >
             Zone 1: La Línea (5 km)
+            {zona1Paused && (
+              <span className="ml-1.5 font-label text-[9px] font-bold uppercase tracking-wider text-error">
+                Paused
+              </span>
+            )}
           </span>
-          <span className="font-mono text-[12px] font-medium text-on-success-container tabular-nums">
+          <span
+            className={`font-mono text-[12px] font-medium tabular-nums ${
+              zona1Paused ? 'text-on-surface-variant line-through' : 'text-on-success-container'
+            }`}
+          >
             €{zone1MinEur} Min
           </span>
         </div>
         <div
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-secondary-container border ${
-            detectedZone === 2 ? 'border-secondary/80' : 'border-secondary/25'
+          title={
+            !zone2Paused
+              ? `Zone 2: Gibraltar, Alcaidesa & Sotogrande — €${zone2MinEur} / £${zone2MinGbp} minimum`
+              : `Zone 2 is paused tonight. ${townPausedNotice('Gibraltar')}`
+          }
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] border ${
+            zone2Paused
+              ? 'bg-surface-container-low border-outline-variant opacity-60'
+              : detectedZone === 2
+                ? 'bg-secondary-container border-secondary/80'
+                : 'bg-secondary-container border-secondary/25'
           }`}
         >
-          <span className="font-label text-[11px] font-semibold text-on-secondary-container">
+          <span
+            className={`font-label text-[11px] font-semibold ${
+              zone2Paused ? 'text-on-surface-variant' : 'text-on-secondary-container'
+            }`}
+          >
             Zone 2: Gibraltar, Alcaidesa / San Roque &amp; Soto
+            {zone2Paused && (
+              <span className="ml-1.5 font-label text-[9px] font-bold uppercase tracking-wider text-error">
+                Paused
+              </span>
+            )}
           </span>
-          <span className="font-mono text-[12px] font-medium text-on-secondary-container tabular-nums">
-            £{zone2MinGbp} / €{zone2MinEur} Min
+          <span
+            className={`font-mono text-[12px] font-medium tabular-nums ${
+              zone2Paused ? 'text-on-surface-variant line-through' : 'text-on-secondary-container'
+            }`}
+          >
+            €{zone2MinEur} / £{zone2MinGbp} Min
           </span>
         </div>
       </div>

@@ -1,42 +1,181 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import { Order, StoreSettings } from '../types';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { MenuCategory, MenuItem, Order, OrderStatus, StoreSettings } from '../types';
+import { DELIVERY_TOWNS } from '../data/menuData';
+import {
+  PAYMENT_DISPLAY_LABEL,
+  buildAcceptanceMessage,
+  buildFulfilledMessage,
+  buildOutForDeliveryMessage,
+  buildPaymentReceivedMessage,
+  buildRejectionMessage,
+  buildWhatsAppUrl,
+  orderTotalDisplay,
+} from '../utils/whatsapp';
+import { playNewOrderChime, unlockAudioContext } from '../utils/notificationSound';
 
 interface AdminPanelProps {
   settings: StoreSettings;
   orders: Order[];
   onToggleStoreOpen: () => void;
   onUpdateSettings: (next: Partial<StoreSettings>) => void;
-  onVerifyOrder: (orderId: string) => void;
+  onSetOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onMarkOrderPaid: (orderId: string) => void;
   onExitKitchen: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  newOrderAlertCount: number;
+  newOrderAlertSummary: string | null;
+  onDismissNewOrderAlert: () => void;
+  menuItems: MenuItem[];
+  onUpsertMenuItem: (item: MenuItem) => void;
+  onDeleteMenuItem: (id: string) => void;
+  onMoveMenuItem: (id: string, direction: 'up' | 'down') => void;
 }
 
-const PAYMENT_DISPLAY_LABEL: Record<Order['paymentMethod'], string> = {
-  bizum: 'Bizum',
-  revolut: 'Revolut',
-  paypal: 'PayPal',
-  cash: 'Cash',
+const ACTIVE_STATUSES: OrderStatus[] = ['pending', 'accepted', 'out_for_delivery'];
+
+const STATUS_PILL: Record<OrderStatus, { label: string; className: string }> = {
+  pending: { label: 'New', className: 'bg-secondary-container text-on-secondary-container' },
+  accepted: { label: 'Rolling', className: 'bg-primary-container text-on-primary-container' },
+  out_for_delivery: {
+    label: 'Out for Delivery',
+    className: 'bg-primary text-on-primary',
+  },
+  fulfilled: { label: 'Fulfilled', className: 'bg-success-container text-on-success-container' },
+  rejected: { label: 'Rejected', className: 'bg-error-container text-on-error-container' },
 };
+
+function formatAge(createdAt: string, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+const DISH_CATEGORIES: { id: Exclude<MenuCategory, 'all'>; label: string }[] = [
+  { id: 'classic-maki', label: 'Classic Maki' },
+  { id: 'nigiri', label: 'Nigiri' },
+  { id: 'signature', label: 'Signature Rolls & Combos' },
+];
+
+const EUR_TO_GBP_RATE = 0.86;
+
+interface MenuFormState {
+  editingId: string | null;
+  name: string;
+  category: Exclude<MenuCategory, 'all'>;
+  pieces: string;
+  description: string;
+  priceEur: string;
+  priceGbp: string;
+  gbpTouched: boolean;
+  imageUrl: string;
+}
+
+const EMPTY_MENU_FORM: MenuFormState = {
+  editingId: null,
+  name: '',
+  category: 'classic-maki',
+  pieces: '6',
+  description: '',
+  priceEur: '',
+  priceGbp: '',
+  gbpTouched: false,
+  imageUrl: '',
+};
+
+function slugify(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'dish'
+  );
+}
 
 export function AdminPanel({
   settings,
   orders,
   onToggleStoreOpen,
   onUpdateSettings,
-  onVerifyOrder,
+  onSetOrderStatus,
+  onMarkOrderPaid,
   onExitKitchen,
+  soundEnabled,
+  onToggleSound,
+  newOrderAlertCount,
+  newOrderAlertSummary,
+  onDismissNewOrderAlert,
+  menuItems,
+  onUpsertMenuItem,
+  onDeleteMenuItem,
+  onMoveMenuItem,
 }: AdminPanelProps) {
   const [zone1Input, setZone1Input] = useState(String(settings.zone1MinEur));
   const [zone2Input, setZone2Input] = useState(String(settings.zone2MinGbp));
   const [savedNotice, setSavedNotice] = useState(false);
   const [emailToast, setEmailToast] = useState<string | null>(null);
+  const [adminTab, setAdminTab] = useState<'orders' | 'menu'>('orders');
+  const [menuFormOpen, setMenuFormOpen] = useState(false);
+  const [menuForm, setMenuForm] = useState<MenuFormState>(EMPTY_MENU_FORM);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [menuSavedNotice, setMenuSavedNotice] = useState(false);
+  const [queueView, setQueueView] = useState<'active' | 'history'>('active');
+  const [rejectConfirmId, setRejectConfirmId] = useState<string | null>(null);
+  // Ticks once a minute so relative age badges stay fresh.
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNowTs(Date.now()), 60000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     setZone1Input(String(settings.zone1MinEur));
     setZone2Input(String(settings.zone2MinGbp));
   }, [settings.zone1MinEur, settings.zone2MinGbp]);
 
-  const pendingCount = orders.filter((o) => o.status === 'pending').length;
+  useEffect(() => {
+    document.title =
+      newOrderAlertCount > 0
+        ? `(${newOrderAlertCount} NEW) Secret Sushi Kitchen — Kitchen`
+        : 'Secret Sushi Kitchen — Kitchen';
+    return () => {
+      document.title = 'Secret Sushi Kitchen';
+    };
+  }, [newOrderAlertCount]);
+
+  const handleSoundPill = () => {
+    unlockAudioContext();
+    playNewOrderChime();
+    onToggleSound();
+  };
+
+  const activeOrders = orders
+    .filter((o) => ACTIVE_STATUSES.includes(o.status))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const historyOrders = orders
+    .filter((o) => o.status === 'fulfilled' || o.status === 'rejected')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const fulfilledTotalEur = historyOrders
+    .filter((o) => o.status === 'fulfilled')
+    .reduce((sum, o) => sum + o.totalEur, 0);
+  const fulfilledTotalGbp = historyOrders
+    .filter((o) => o.status === 'fulfilled')
+    .reduce((sum, o) => sum + o.totalGbp, 0);
 
   const handleSaveZoneRules = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,12 +186,156 @@ export function AdminPanel({
     window.setTimeout(() => setSavedNotice(false), 2000);
   };
 
-  const handleVerify = (order: Order) => {
-    onVerifyOrder(order.id);
-    setEmailToast(
-      `Acceptance sent to ${order.customerPhone || order.customerName} for #${order.id}`
+  const openNewDishForm = () => {
+    setMenuForm(EMPTY_MENU_FORM);
+    setMenuFormOpen(true);
+    setDeleteConfirmId(null);
+  };
+
+  const openEditDishForm = (item: MenuItem) => {
+    setMenuForm({
+      editingId: item.id,
+      name: item.name,
+      category: item.category,
+      pieces: String(item.pieces),
+      description: item.description,
+      priceEur: String(item.priceEur),
+      priceGbp: String(item.priceGbp),
+      gbpTouched: true,
+      imageUrl: item.imageUrl,
+    });
+    setMenuFormOpen(true);
+    setDeleteConfirmId(null);
+  };
+
+  const closeMenuForm = () => {
+    setMenuFormOpen(false);
+    setMenuForm(EMPTY_MENU_FORM);
+  };
+
+  const handlePriceEurChange = (value: string) => {
+    setMenuForm((prev) => ({
+      ...prev,
+      priceEur: value,
+      priceGbp:
+        prev.gbpTouched || !value
+          ? prev.priceGbp
+          : (Number(value) * EUR_TO_GBP_RATE).toFixed(2),
+    }));
+  };
+
+  const handleSaveDish = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = menuForm.name.trim();
+    const priceEur = Number(menuForm.priceEur);
+    if (!name || !Number.isFinite(priceEur) || priceEur <= 0) return;
+    const pieces = Math.max(1, Math.round(Number(menuForm.pieces) || 1));
+    const gbpInput = Number(menuForm.priceGbp);
+    const priceGbp =
+      Number.isFinite(gbpInput) && gbpInput > 0
+        ? Number(gbpInput.toFixed(2))
+        : Number((priceEur * EUR_TO_GBP_RATE).toFixed(2));
+    const existing = menuForm.editingId
+      ? menuItems.find((m) => m.id === menuForm.editingId)
+      : undefined;
+    const item: MenuItem = {
+      id: existing?.id ?? `${slugify(name)}-${Math.floor(100 + Math.random() * 900)}`,
+      name,
+      category: menuForm.category,
+      categoryLabel:
+        DISH_CATEGORIES.find((c) => c.id === menuForm.category)?.label ?? 'Classic Maki',
+      pieces,
+      description: menuForm.description.trim(),
+      priceEur: Number(priceEur.toFixed(2)),
+      priceGbp,
+      imageUrl: menuForm.imageUrl.trim(),
+      isAvailable: existing?.isAvailable ?? true,
+      sortOrder: existing?.sortOrder ?? menuItems.length + 1,
+    };
+    onUpsertMenuItem(item);
+    setMenuForm(EMPTY_MENU_FORM);
+    setMenuFormOpen(false);
+    setMenuSavedNotice(true);
+    window.setTimeout(() => setMenuSavedNotice(false), 2000);
+  };
+
+  const handleDeleteTap = (id: string) => {
+    if (deleteConfirmId === id) {
+      onDeleteMenuItem(id);
+      setDeleteConfirmId(null);
+      return;
+    }
+    setDeleteConfirmId(id);
+    window.setTimeout(
+      () => setDeleteConfirmId((prev) => (prev === id ? null : prev)),
+      4000
     );
-    window.setTimeout(() => setEmailToast(null), 3500);
+  };
+
+  const handleWhatsApp = (order: Order, message: string, toast: string) => {
+    const url = order.customerPhone
+      ? buildWhatsAppUrl(order.customerPhone, message)
+      : null;
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setEmailToast(toast);
+      window.setTimeout(() => setEmailToast(null), 3500);
+    }
+  };
+
+  const handleAccept = (order: Order) => {
+    onSetOrderStatus(order.id, 'accepted');
+    handleWhatsApp(
+      order,
+      buildAcceptanceMessage(order),
+      `WhatsApp acceptance opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  const handleRejectTap = (order: Order) => {
+    if (rejectConfirmId !== order.id) {
+      setRejectConfirmId(order.id);
+      window.setTimeout(
+        () => setRejectConfirmId((prev) => (prev === order.id ? null : prev)),
+        4000
+      );
+      return;
+    }
+    setRejectConfirmId(null);
+    onSetOrderStatus(order.id, 'rejected');
+    handleWhatsApp(
+      order,
+      buildRejectionMessage(order),
+      `WhatsApp rejection notice opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  const handleOutForDelivery = (order: Order) => {
+    onSetOrderStatus(order.id, 'out_for_delivery');
+    handleWhatsApp(
+      order,
+      buildOutForDeliveryMessage(order),
+      `WhatsApp delivery notice opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  const handleFulfilled = (order: Order) => {
+    onSetOrderStatus(order.id, 'fulfilled');
+    handleWhatsApp(
+      order,
+      buildFulfilledMessage(order),
+      `WhatsApp thank-you note opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  const handleConfirmPayment = (order: Order) => {
+    onMarkOrderPaid(order.id);
+    if (order.paymentMethod === 'cash') return;
+    handleWhatsApp(
+      order,
+      buildPaymentReceivedMessage(order),
+      `WhatsApp payment confirmation opened for ${order.customerName} (#${order.id})`
+    );
   };
 
   return (
@@ -73,6 +356,28 @@ export function AdminPanel({
           </span>
           <button
             type="button"
+            onClick={handleSoundPill}
+            aria-label={soundEnabled ? 'Mute new order chime' : 'Unmute new order chime'}
+            title={
+              soundEnabled
+                ? 'Sound on — click to mute or to test the chime'
+                : 'Muted — click to unmute and test the chime'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold border transition-colors whitespace-nowrap ${
+              soundEnabled
+                ? 'bg-primary text-on-primary border-primary hover:opacity-90'
+                : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:bg-surface-container'
+            }`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            {soundEnabled ? 'Sound On (Test)' : 'Muted'}
+          </button>
+          <button
+            type="button"
             onClick={onExitKitchen}
             className="rounded-[8px] border border-outline-variant bg-surface-container-low px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors whitespace-nowrap"
           >
@@ -81,6 +386,68 @@ export function AdminPanel({
         </div>
       </div>
 
+      {/* Segmented tab switcher */}
+      <div
+        className="grid grid-cols-2 gap-1 rounded-full bg-surface-container-low border border-outline-variant p-1"
+        role="tablist"
+        aria-label="Admin sections"
+      >
+        {(
+          [
+            { id: 'orders' as const, label: 'Orders & Store' },
+            { id: 'menu' as const, label: 'Menu Positions' },
+          ]
+        ).map((tab) => {
+          const active = adminTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setAdminTab(tab.id)}
+              className={`py-2 rounded-full font-label text-[13px] font-semibold transition-colors ${
+                active
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:bg-surface-container'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {newOrderAlertCount > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl bg-secondary-container border border-secondary px-4 py-3 flex items-center justify-between gap-3 text-on-secondary-container"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[16px] shrink-0" aria-hidden="true">
+              🔔
+            </span>
+            <div className="min-w-0">
+              <p className="font-label text-[14px] font-semibold">
+                🔔 New order just arrived!
+              </p>
+              {newOrderAlertSummary && (
+                <p className="font-body text-[12px] truncate">{newOrderAlertSummary}</p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onDismissNewOrderAlert}
+            className="shrink-0 rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {adminTab === 'orders' && (
+        <>
       {/* 1. Massive Master Store Toggle */}
       <section aria-labelledby="master-toggle-heading">
         <div
@@ -185,7 +552,61 @@ export function AdminPanel({
                 onChange={(e) => setZone2Input(e.target.value)}
                 className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
+              <span className="font-body text-[11px] text-on-surface-variant tabular-nums">
+                ≈ €{(Math.round((Number(zone2Input) || 0) / EUR_TO_GBP_RATE * 100) / 100).toFixed(2)}
+              </span>
             </label>
+          </div>
+
+          {/* Per-town Active / Paused toggle grid */}
+          <div className="flex flex-col gap-2" role="group" aria-label="Active delivery towns">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-label text-[12px] font-semibold text-on-surface">
+                Active Delivery Towns
+              </span>
+              <span className="font-body text-[11px] text-on-surface-variant">
+                Tap a town to pause or resume its deliveries instantly
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {DELIVERY_TOWNS.map((town) => {
+                const active = !settings.pausedTowns.includes(town.id);
+                return (
+                  <button
+                    key={town.id}
+                    type="button"
+                    role="switch"
+                    aria-checked={active}
+                    title={
+                      active
+                        ? `${town.label} is accepting deliveries — tap to pause`
+                        : `${town.label} is paused — tap to resume deliveries`
+                    }
+                    onClick={() =>
+                      onUpdateSettings({
+                        pausedTowns: active
+                          ? [...settings.pausedTowns, town.id]
+                          : settings.pausedTowns.filter((t) => t !== town.id),
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-label text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary ${
+                      active
+                        ? 'bg-success-container border-primary/40 text-on-success-container'
+                        : 'bg-error-container border-error/40 text-on-error-container'
+                    }`}
+                  >
+                    <span className={active ? '' : 'line-through'}>{town.label}</span>
+                    <span
+                      className={`font-label text-[10px] font-bold uppercase tracking-wider ${
+                        active ? 'text-primary' : 'text-error'
+                      }`}
+                    >
+                      {active ? 'Active' : 'Paused'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <button
@@ -197,19 +618,57 @@ export function AdminPanel({
         </form>
       </section>
 
-      {/* 3. Incoming Orders List */}
+      {/* 3. Incoming Orders List — active kitchen queue + history sub-filter */}
       <section className="flex flex-col gap-3" aria-labelledby="orders-heading">
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-baseline justify-between gap-3">
           <h2
             id="orders-heading"
             className="font-headline text-[18px] leading-[24px] text-on-surface"
           >
             Incoming Orders
           </h2>
-          <span className="font-mono text-[12px] font-medium text-on-surface-variant tabular-nums">
-            {pendingCount} pending
-          </span>
+          <div
+            className="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant p-0.5"
+            role="group"
+            aria-label="Order queue filter"
+          >
+            {(
+              [
+                {
+                  id: 'active' as const,
+                  label: `Active (${activeOrders.length})`,
+                },
+                {
+                  id: 'history' as const,
+                  label: `Completed / Rejected (${historyOrders.length})`,
+                },
+              ]
+            ).map((view) => {
+              const active = queueView === view.id;
+              return (
+                <button
+                  key={view.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setQueueView(view.id)}
+                  className={`px-3 py-1 rounded-full font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface-variant hover:bg-surface-container'
+                  }`}
+                >
+                  {view.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        {queueView === 'history' && fulfilledTotalEur > 0 && (
+          <p className="font-mono text-[12px] font-medium text-on-surface-variant tabular-nums">
+            Fulfilled total: €{fulfilledTotalEur.toFixed(2)} / £
+            {fulfilledTotalGbp.toFixed(2)}
+          </p>
+        )}
 
         {emailToast && (
           <div className="rounded-xl bg-success-container border border-primary/25 px-3.5 py-2.5 flex items-center gap-2 text-on-success-container font-body text-[13px]">
@@ -219,12 +678,11 @@ export function AdminPanel({
         )}
 
         <div className="flex flex-col gap-3">
-          {orders.map((order) => {
-            const isVerified = order.status === 'verified';
-            const totalDisplay =
-              order.currencyDisplay === 'GBP'
-                ? `£${order.totalGbp.toFixed(2)}`
-                : `€${order.totalEur.toFixed(2)}`;
+          {(queueView === 'active' ? activeOrders : historyOrders).map((order) => {
+            const pill = STATUS_PILL[order.status];
+            const totalDisplay = orderTotalDisplay(order);
+            const paymentLabel = PAYMENT_DISPLAY_LABEL[order.paymentMethod];
+            const isActive = ACTIVE_STATUSES.includes(order.status);
 
             return (
               <article
@@ -233,26 +691,41 @@ export function AdminPanel({
               >
                 <header className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-[12px] font-medium text-primary">
                         #{order.id}
                       </span>
                       <span
+                        className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${pill.className}`}
+                      >
+                        {pill.label}
+                      </span>
+                      <span
                         className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${
-                          order.paymentMethod === 'bizum'
-                            ? 'bg-secondary-container text-on-secondary-container'
-                            : 'bg-surface-container-low text-on-surface'
+                          order.isPaid
+                            ? 'bg-success-container text-on-success-container'
+                            : 'bg-error-container text-on-error-container'
                         }`}
                       >
-                        {PAYMENT_DISPLAY_LABEL[order.paymentMethod]}
+                        {order.isPaid
+                          ? 'Paid ✓'
+                          : `Unpaid · ${paymentLabel}`}
                       </span>
                     </div>
                     <h3 className="font-title text-[16px] leading-[22px] font-semibold text-on-surface mt-1">
                       {order.customerName}
                     </h3>
                     <p className="font-body text-[12px] text-on-surface-variant">
-                      {order.address} · Zone {order.zone}
+                      {order.address} · Zone {order.zone} ·{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatAge(order.createdAt, nowTs)}
+                      </span>
                     </p>
+                    {order.customerPhone && (
+                      <p className="font-body text-[12px] text-on-surface-variant">
+                        📱 {order.customerPhone}
+                      </p>
+                    )}
                   </div>
 
                   <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums shrink-0">
@@ -264,27 +737,377 @@ export function AdminPanel({
                   {order.itemsSummary}
                 </p>
 
-                <footer>
-                  <button
-                    type="button"
-                    disabled={isVerified}
-                    onClick={() => handleVerify(order)}
-                    className={`w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold transition-all duration-150 ${
-                      isVerified
-                        ? 'bg-success-container text-on-success-container cursor-default'
-                        : 'bg-primary text-on-primary hover:opacity-90 active:scale-[0.99]'
-                    }`}
-                  >
-                    {isVerified
-                      ? 'Accepted & Email Sent'
-                      : 'Payment Verified → Send Acceptance Email'}
-                  </button>
-                </footer>
+                {isActive && (
+                  <footer className="flex flex-col gap-2">
+                    {order.status === 'pending' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAccept(order)}
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                        >
+                          Accept Order (WA)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRejectTap(order)}
+                          aria-label={
+                            rejectConfirmId === order.id
+                              ? `Confirm rejection of order ${order.id}`
+                              : `Reject order ${order.id}`
+                          }
+                          className={`w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold transition-all duration-150 ${
+                            rejectConfirmId === order.id
+                              ? 'bg-error text-on-error'
+                              : 'bg-surface-container-low border border-outline-variant text-error hover:bg-surface-container'
+                          }`}
+                        >
+                          {rejectConfirmId === order.id
+                            ? 'Confirm Reject?'
+                            : 'Reject (WA)'}
+                        </button>
+                      </div>
+                    )}
+
+                    {order.status === 'accepted' &&
+                      (order.isPaid ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOutForDelivery(order)}
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                        >
+                          Out for Delivery (WA)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Confirm payment first — the order can only go out for delivery once it's paid"
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container text-on-surface-variant cursor-not-allowed"
+                        >
+                          Out for Delivery (Confirm payment first)
+                        </button>
+                      ))}
+
+                    {order.status === 'out_for_delivery' && (
+                      <button
+                        type="button"
+                        onClick={() => handleFulfilled(order)}
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-success-container text-on-success-container hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                      >
+                        Mark Fulfilled &amp; Thank (WA)
+                      </button>
+                    )}
+
+                    {!order.isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmPayment(order)}
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150"
+                      >
+                        {order.paymentMethod === 'cash'
+                          ? 'Mark Cash Paid'
+                          : `Confirm Payment (WA · ${paymentLabel})`}
+                      </button>
+                    )}
+                  </footer>
+                )}
               </article>
             );
           })}
+          {(queueView === 'active' ? activeOrders : historyOrders).length === 0 && (
+            <p className="font-body text-[13px] text-on-surface-variant px-1 py-4">
+              {queueView === 'active'
+                ? 'No active orders right now — the kitchen queue is clear.'
+                : 'No completed or rejected orders yet tonight.'}
+            </p>
+          )}
         </div>
       </section>
+        </>
+      )}
+
+      {adminTab === 'menu' && (
+        <section aria-labelledby="menu-manager-heading" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <div>
+              <h2
+                id="menu-manager-heading"
+                className="font-headline text-[18px] leading-[24px] text-on-surface"
+              >
+                Menu Positions
+              </h2>
+              <p className="font-body text-[13px] text-on-surface-variant">
+                Reorder dishes, 86 sold-out items, or add new ones to tonight&apos;s menu
+              </p>
+            </div>
+            {menuSavedNotice && (
+              <span className="font-label text-[12px] font-semibold text-primary">
+                Saved
+              </span>
+            )}
+          </div>
+
+          {/* Add / Edit Dish collapsible form */}
+          <div className="rounded-xl bg-surface-container-lowest border border-outline-variant">
+            <button
+              type="button"
+              onClick={() =>
+                menuFormOpen ? (setMenuForm(EMPTY_MENU_FORM), setMenuFormOpen(false)) : openNewDishForm()
+              }
+              aria-expanded={menuFormOpen}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 font-label text-[13px] font-semibold text-on-surface hover:bg-surface-container transition-colors rounded-t-xl"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                {menuForm.editingId ? 'Edit Dish' : 'Add New Dish'}
+              </span>
+              <span className="text-on-surface-variant">{menuFormOpen ? '−' : '+'}</span>
+            </button>
+
+            {menuFormOpen && (
+              <form onSubmit={handleSaveDish} className="px-4 pb-4 flex flex-col gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-semibold text-on-surface">
+                    Dish Name
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={menuForm.name}
+                    onChange={(e) => setMenuForm((p) => ({ ...p, name: e.target.value }))}
+                    placeholder="e.g. Spicy Tuna Roll"
+                    className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-semibold text-on-surface">
+                      Category
+                    </span>
+                    <select
+                      value={menuForm.category}
+                      onChange={(e) =>
+                        setMenuForm((p) => ({
+                          ...p,
+                          category: e.target.value as Exclude<MenuCategory, 'all'>,
+                        }))
+                      }
+                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    >
+                      {DISH_CATEGORIES.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-semibold text-on-surface">
+                      Pieces
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={menuForm.pieces}
+                      onChange={(e) => setMenuForm((p) => ({ ...p, pieces: e.target.value }))}
+                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-semibold text-on-surface">
+                    Description
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={menuForm.description}
+                    onChange={(e) =>
+                      setMenuForm((p) => ({ ...p, description: e.target.value }))
+                    }
+                    placeholder="Short appetizing description"
+                    className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-none"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-semibold text-on-surface">
+                      Price EUR (€)
+                    </span>
+                    <input
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      required
+                      value={menuForm.priceEur}
+                      onChange={(e) => handlePriceEurChange(e.target.value)}
+                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-semibold text-on-surface">
+                      Price GBP (£)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={menuForm.priceGbp}
+                      onChange={(e) =>
+                        setMenuForm((p) => ({
+                          ...p,
+                          priceGbp: e.target.value,
+                          gbpTouched: true,
+                        }))
+                      }
+                      placeholder="auto (€ × 0.86)"
+                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-semibold text-on-surface">
+                    Image URL (optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={menuForm.imageUrl}
+                    onChange={(e) => setMenuForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                    placeholder="Leave blank to use the default sushi image"
+                    className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-[8px] bg-primary text-on-primary font-label text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    {menuForm.editingId ? 'Save Changes' : 'Add Dish to Menu'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuForm(EMPTY_MENU_FORM);
+                      setMenuFormOpen(false);
+                    }}
+                    className="px-4 py-2 rounded-[8px] bg-surface-container-low border border-outline-variant font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Current Menu List */}
+          <div className="flex flex-col gap-2">
+            {[...menuItems]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((item, index, sorted) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl bg-surface-container-lowest border border-outline-variant p-3.5 flex flex-col gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex flex-col gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        aria-label={`Move ${item.name} up`}
+                        onClick={() => onMoveMenuItem(item.id, 'up')}
+                        className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === sorted.length - 1}
+                        aria-label={`Move ${item.name} down`}
+                        onClick={() => onMoveMenuItem(item.id, 'down')}
+                        className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-title text-[15px] leading-[20px] font-semibold text-on-surface truncate">
+                        {item.name}
+                      </p>
+                      <p className="font-body text-[12px] text-on-surface-variant truncate">
+                        {item.categoryLabel} · {item.pieces} pcs ·{' '}
+                        <span className="font-mono tabular-nums">
+                          €{item.priceEur.toFixed(2)} / £{item.priceGbp.toFixed(2)}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditDishForm(item)}
+                        aria-label={`Edit ${item.name}`}
+                        className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTap(item.id)}
+                        aria-label={
+                          deleteConfirmId === item.id
+                            ? `Confirm delete ${item.name}`
+                            : `Delete ${item.name}`
+                        }
+                        className={`px-2 h-7 rounded border font-label text-[11px] font-semibold transition-colors ${
+                          deleteConfirmId === item.id
+                            ? 'bg-error text-on-error border-error'
+                            : 'border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container'
+                        }`}
+                      >
+                        {deleteConfirmId === item.id ? 'Confirm?' : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* In Stock / Sold Out toggle */}
+                  <div className="flex items-center justify-between pt-1 border-t border-outline-variant">
+                    <span
+                      className={`font-label text-[12px] font-semibold ${
+                        item.isAvailable ? 'text-on-surface' : 'text-error'
+                      }`}
+                    >
+                      {item.isAvailable ? 'In Stock' : 'Sold Out'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={item.isAvailable}
+                      aria-label={`Toggle availability for ${item.name}`}
+                      onClick={() => onUpsertMenuItem({ ...item, isAvailable: !item.isAvailable })}
+                      className={`relative inline-flex h-7 w-[52px] shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary ${
+                        item.isAvailable ? 'bg-primary' : 'bg-error'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 rounded-full transition-transform duration-150 ${
+                          item.isAvailable ? 'translate-x-[26px] bg-on-primary' : 'translate-x-0 bg-on-error'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </article>
+              ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

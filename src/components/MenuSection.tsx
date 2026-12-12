@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { MENU_ITEMS } from '../data/menuData';
 import { CartItem, MenuCategory, MenuItem } from '../types';
 import { SushiImage } from './SushiImage';
 
 interface MenuSectionProps {
   isOpen: boolean;
+  menuItems: MenuItem[];
   cart: CartItem[];
   onAddToCart: (item: MenuItem) => void;
 }
@@ -17,14 +17,14 @@ const CATEGORIES: { id: MenuCategory; label: string }[] = [
   { id: 'signature', label: 'Signature Rolls & Combos' },
 ];
 
-export function MenuSection({ isOpen, cart, onAddToCart }: MenuSectionProps) {
+export function MenuSection({ isOpen, menuItems, cart, onAddToCart }: MenuSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<MenuCategory>('all');
   const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
 
   const visibleItems =
     selectedCategory === 'all'
-      ? MENU_ITEMS
-      : MENU_ITEMS.filter((item) => item.category === selectedCategory);
+      ? menuItems
+      : menuItems.filter((item) => item.category === selectedCategory);
 
   const handleAdd = (item: MenuItem) => {
     if (!isOpen) return;
@@ -89,11 +89,15 @@ export function MenuSection({ isOpen, cart, onAddToCart }: MenuSectionProps) {
         {visibleItems.map((item) => {
           const inCartQty = cart.find((c) => c.itemId === item.id)?.qty ?? 0;
           const isJustAdded = recentlyAddedId === item.id;
+          const soldOut = !item.isAvailable;
+          const addToCartDisabled = !isOpen || soldOut;
 
           return (
             <article
               key={item.id}
-              className="h-full rounded-xl bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col transition-transform duration-150 hover:-translate-y-0.5"
+              className={`h-full rounded-xl bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col transition-transform duration-150 hover:-translate-y-0.5 ${
+                soldOut ? 'opacity-75' : ''
+              }`}
             >
               <div className="relative h-48 w-full bg-surface-container-low">
                 <SushiImage
@@ -104,6 +108,11 @@ export function MenuSection({ isOpen, cart, onAddToCart }: MenuSectionProps) {
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label text-[11px] font-semibold border border-outline-variant tabular-nums">
                   {item.pieces} pcs
                 </span>
+                {soldOut && (
+                  <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-error text-on-error font-label text-[11px] font-semibold">
+                    Out of Stock
+                  </span>
+                )}
               </div>
 
               <div className="p-4 flex-1 flex flex-col justify-between gap-4">
@@ -126,18 +135,18 @@ export function MenuSection({ isOpen, cart, onAddToCart }: MenuSectionProps) {
 
                   <button
                     type="button"
-                    disabled={!isOpen}
+                    disabled={addToCartDisabled}
                     onClick={() => handleAdd(item)}
                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] font-label text-[12px] font-semibold transition-all duration-150 whitespace-nowrap shrink-0 ${
-                      !isOpen
+                      addToCartDisabled
                         ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-70'
                         : isJustAdded
                           ? 'bg-primary text-on-primary'
                           : 'bg-secondary text-on-secondary hover:opacity-90 active:scale-95'
                     }`}
                   >
-                    {!isOpen ? (
-                      <span>Sold Out</span>
+                    {addToCartDisabled ? (
+                      <span>Out of Stock</span>
                     ) : isJustAdded ? (
                       <>
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />

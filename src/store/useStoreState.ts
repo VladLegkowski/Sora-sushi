@@ -1,23 +1,44 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EUR_TO_GBP, INITIAL_CART_ITEMS, INITIAL_ORDERS } from '../data/menuData';
-import { isSupabaseConfigured, supabase, DbOrderRow, rowToOrder } from '../lib/supabase';
+import {
+  EUR_TO_GBP,
+  INITIAL_CART_ITEMS,
+  INITIAL_ORDERS,
+  MENU_ITEMS,
+} from '../data/menuData';
+import {
+  isSupabaseConfigured,
+  supabase,
+  DbMenuItemRow,
+  DbOrderRow,
+  rowToMenuItem,
+  rowToOrder,
+} from '../lib/supabase';
+import { DELIVERY_TOWNS } from '../data/menuData';
+import {
+  playNewOrderChime,
+  readSoundPreference,
+  writeSoundPreference,
+} from '../utils/notificationSound';
 import {
   CartItem,
+  DeliveryTownId,
   DeliveryZoneId,
   MenuItem,
   Order,
+  OrderStatus,
   PaymentMethodId,
   StoreSettings,
 } from '../types';
 
 const STORAGE_KEYS = {
-  settings: 'sora_sushi_settings_v1',
-  orders: 'sora_sushi_orders_v1',
-  cart: 'sora_sushi_cart_v1',
-  address: 'sora_sushi_address_v1',
+  settings: 'secret_kitchen_settings_v1',
+  orders: 'secret_kitchen_orders_v1',
+  cart: 'secret_kitchen_cart_v1',
+  address: 'secret_kitchen_address_v1',
+  menu: 'secret_kitchen_menu_v1',
 };
 
-const ADMIN_PIN_SESSION_KEY = 'sora_admin_pin';
+const ADMIN_PIN_SESSION_KEY = 'secret_admin_pin';
 // Fallback-only dev PIN. Never consulted when Supabase env vars are configured.
 const DEV_ADMIN_PIN = '2468';
 
@@ -25,6 +46,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   isOpen: true,
   zone1MinEur: 25,
   zone2MinGbp: 30,
+  pausedTowns: [],
 };
 
 interface DbSettingsRow {
@@ -32,7 +54,16 @@ interface DbSettingsRow {
   is_open: boolean;
   zone1_min: number;
   zone2_min: number;
+  paused_towns?: string[] | null;
+  // Legacy coarse zone flags kept for backward-compatible fallbacks.
+  zone1_open?: boolean | null;
+  zone2_open?: boolean | null;
 }
+
+const ALL_TOWN_IDS: DeliveryTownId[] = DELIVERY_TOWNS.map((t) => t.id);
+const ZONE2_TOWN_IDS: DeliveryTownId[] = DELIVERY_TOWNS
+  .filter((t) => t.zone === 2)
+  .map((t) => t.id);
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -85,32 +116,80 @@ function rawIsOpen(value: unknown): boolean {
   return typeof value === 'boolean' ? value : DEFAULT_SETTINGS.isOpen;
 }
 
+// Keep only known town ids and de-dupe — never let garbage reach the UI.
+function sanitizePausedTowns(value: unknown): DeliveryTownId[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item === 'string' && ALL_TOWN_IDS.includes(item as DeliveryTownId)) {
+      seen.add(item);
+    }
+  }
+  return ALL_TOWN_IDS.filter((id) => seen.has(id));
+}
+
+function pausedTownsFromLegacyZones(
+  pausedTowns: unknown,
+  legacyZone1Open?: unknown,
+  legacyZone2Open?: unknown
+): DeliveryTownId[] {
+  if (Array.isArray(pausedTowns)) return sanitizePausedTowns(pausedTowns);
+  const paused: DeliveryTownId[] = [];
+  if (legacyZone1Open === false) paused.push('la-linea');
+  if (legacyZone2Open === false) paused.push(...ZONE2_TOWN_IDS);
+  return paused;
+}
+
 // Never let NaN/undefined/garbage reach the UI — coerce to sane defaults.
 function sanitizeSettings(value: unknown): StoreSettings {
-  const raw = (value ?? {}) as Partial<StoreSettings>;
+  const raw = (value ?? {}) as Record<string, unknown> & Partial<StoreSettings>;
   return {
     isOpen: rawIsOpen(raw.isOpen),
     zone1MinEur: finiteOrDefault(raw.zone1MinEur, DEFAULT_SETTINGS.zone1MinEur),
     zone2MinGbp: finiteOrDefault(raw.zone2MinGbp, DEFAULT_SETTINGS.zone2MinGbp),
+    pausedTowns: pausedTownsFromLegacyZones(
+      raw.pausedTowns,
+      (raw as Record<string, unknown>).zone1Open,
+      (raw as Record<string, unknown>).zone2Open
+    ),
   };
 }
 
-export function detectZoneFromAddress(address: string): DeliveryZoneId {
+// Legacy localStorage orders predate isPaid and the new status set — coerce.
+function sanitizeOrders(value: unknown): Order[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((raw) => {
+    const order = raw as Partial<Order>;
+    return {
+      ...order,
+      status: (order.status as string) === 'verified' ? 'fulfilled' : (order.status ?? 'pending'),
+      isPaid: order.isPaid === true,
+    } as Order;
+  });
+}
+
+// Town-level detection for granular pausing. Returns null when the customer
+// has not typed a specific town keyword yet — callers default to Zone 1.
+export function detectTownFromAddress(address: string): DeliveryTownId | null {
   const lower = address.toLowerCase();
+  if (lower.includes('sotogrande')) return 'sotogrande';
+  if (lower.includes('alcaidesa') || lower.includes('san roque club')) return 'alcaidesa';
+  if (lower.includes('san roque') || lower.includes('campamento')) return 'san-roque';
   if (
     lower.includes('gibraltar') ||
     lower.includes('main st') ||
-    lower.includes('campamento') ||
-    lower.includes('san roque') ||
-    lower.includes('san roque club') ||
-    lower.includes('alcaidesa') ||
-    lower.includes('sotogrande') ||
     lower.includes('europa') ||
     lower.includes('ocean village')
   ) {
-    return 2;
+    return 'gibraltar';
   }
-  return 1;
+  if (lower.includes('la linea') || lower.includes('la línea')) return 'la-linea';
+  return null;
+}
+
+export function townZone(town: DeliveryTownId | null): DeliveryZoneId {
+  if (!town) return 1;
+  return DELIVERY_TOWNS.find((t) => t.id === town)?.zone ?? 1;
 }
 
 export function useStoreState() {
@@ -122,10 +201,13 @@ export function useStoreState() {
       : sanitizeSettings(readStorage(STORAGE_KEYS.settings, DEFAULT_SETTINGS))
   );
   const [orders, setOrders] = useState<Order[]>(() =>
-    useDb ? [] : readStorage(STORAGE_KEYS.orders, INITIAL_ORDERS)
+    useDb ? [] : sanitizeOrders(readStorage(STORAGE_KEYS.orders, INITIAL_ORDERS))
   );
   const [cart, setCart] = useState<CartItem[]>(() =>
     readStorage(STORAGE_KEYS.cart, INITIAL_CART_ITEMS)
+  );
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() =>
+    useDb ? [] : readStorage(STORAGE_KEYS.menu, MENU_ITEMS)
   );
   // Address is intentionally not persisted or prefilled — starts empty each visit.
   const [address, setAddress] = useState('');
@@ -133,6 +215,30 @@ export function useStoreState() {
   const [selectedZoneStreet, setSelectedZoneStreet] = useState<string | null>(null);
   const [verifiedPin, setVerifiedPin] = useState<string | null>(() => readSessionPin());
   const adminUnlocked = verifiedPin !== null;
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundPreference());
+  const [newOrderAlertCount, setNewOrderAlertCount] = useState(0);
+  const [newOrderAlertSummary, setNewOrderAlertSummary] = useState<string | null>(null);
+  // Order IDs seen since the admin panel was unlocked. First fetch after
+  // unlock seeds this silently; later IDs are "new" and fire the chime.
+  const seenOrderIdsRef = useRef<Set<string> | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+  // Mirror of the orders list for synchronous guards inside callbacks.
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      writeSoundPreference(next);
+      return next;
+    });
+  }, []);
+
+  const dismissNewOrderAlert = useCallback(() => {
+    setNewOrderAlertCount(0);
+    setNewOrderAlertSummary(null);
+  }, []);
 
   const [orderRef, setOrderRef] = useState(() => randomOrderRef());
   const refreshInFlight = useRef(false);
@@ -148,7 +254,7 @@ export function useStoreState() {
       } else if (!useDb && e.key === STORAGE_KEYS.settings && e.newValue) {
         setSettings(JSON.parse(e.newValue));
       } else if (!useDb && e.key === STORAGE_KEYS.orders && e.newValue) {
-        setOrders(JSON.parse(e.newValue));
+        setOrders(sanitizeOrders(JSON.parse(e.newValue)));
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -161,6 +267,11 @@ export function useStoreState() {
       isOpen: rawIsOpen(row.is_open),
       zone1MinEur: finiteOrDefault(row.zone1_min, DEFAULT_SETTINGS.zone1MinEur),
       zone2MinGbp: finiteOrDefault(row.zone2_min, DEFAULT_SETTINGS.zone2MinGbp),
+      pausedTowns: pausedTownsFromLegacyZones(
+        row.paused_towns,
+        row.zone1_open,
+        row.zone2_open
+      ),
     });
   }, []);
 
@@ -173,6 +284,50 @@ export function useStoreState() {
       .single();
     if (data) applySettingsRow(data as DbSettingsRow);
   }, [applySettingsRow]);
+
+  const fetchMenuItems = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from('menu_items')
+      .select('*')
+      .order('sort_order', { ascending: true });
+    if (data) setMenuItems((data as DbMenuItemRow[]).map(rowToMenuItem));
+  }, []);
+
+  // Supabase mode: load + live-subscribe to menu_items so availability
+  // toggles, new dishes, and reorders update every open storefront tab live.
+  useEffect(() => {
+    if (!useDb || !supabase) return;
+    const db = supabase;
+
+    void fetchMenuItems();
+
+    const channel = db
+      .channel('menu-items')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        () => {
+          // INSERT/UPDATE/DELETE all land here; a refetch is cheaper and
+          // safer than diffing payloads (keeps sort_order authoritative).
+          void fetchMenuItems();
+        }
+      )
+      .subscribe();
+
+    const resyncMenu = () => {
+      if (document.visibilityState !== 'visible') return;
+      void fetchMenuItems();
+    };
+    document.addEventListener('visibilitychange', resyncMenu);
+    window.addEventListener('focus', resyncMenu);
+
+    return () => {
+      document.removeEventListener('visibilitychange', resyncMenu);
+      window.removeEventListener('focus', resyncMenu);
+      db.removeChannel(channel);
+    };
+  }, [useDb, fetchMenuItems]);
 
   // Supabase mode: load + live-subscribe to store_settings (row id = 1).
   useEffect(() => {
@@ -223,6 +378,11 @@ export function useStoreState() {
           p_is_open: merged.isOpen,
           p_zone1_min: merged.zone1MinEur,
           p_zone2_min: merged.zone2MinGbp,
+          p_paused_towns: merged.pausedTowns,
+          // Keep the legacy coarse zone columns in sync with the town grid:
+          // Zone 1 is paused when La Línea is, Zone 2 when every Zone 2 town is.
+          p_zone1_open: !merged.pausedTowns.includes('la-linea'),
+          p_zone2_open: !ZONE2_TOWN_IDS.every((id) => merged.pausedTowns.includes(id)),
         })
         .then(({ error }) => {
           if (error) {
@@ -268,6 +428,100 @@ export function useStoreState() {
     });
   }, [useDb, pushAdminSettings]);
 
+  // Mirror of menuItems for synchronous reorder computations.
+  const menuItemsRef = useRef(menuItems);
+  menuItemsRef.current = menuItems;
+
+  const commitFallbackMenu = useCallback((updated: MenuItem[]) => {
+    setMenuItems(updated);
+    writeStorage(STORAGE_KEYS.menu, updated);
+  }, []);
+
+  const upsertMenuItem = useCallback(
+    (item: MenuItem) => {
+      if (useDb && supabase) {
+        // Optimistic: apply locally now; realtime/refetch re-syncs on error.
+        setMenuItems((prev) => {
+          const exists = prev.some((m) => m.id === item.id);
+          const next = exists
+            ? prev.map((m) => (m.id === item.id ? item : m))
+            : [...prev, item];
+          return [...next].sort((a, b) => a.sortOrder - b.sortOrder);
+        });
+        void supabase
+          .rpc('admin_upsert_menu_item', {
+            admin_pin: verifiedPin ?? '',
+            p_id: item.id,
+            p_name: item.name,
+            p_category: item.category,
+            p_category_label: item.categoryLabel,
+            p_pieces: item.pieces,
+            p_description: item.description,
+            p_price_eur: item.priceEur,
+            p_price_gbp: item.priceGbp,
+            p_image_url: item.imageUrl || null,
+            p_is_available: item.isAvailable,
+            p_sort_order: item.sortOrder,
+          })
+          .then(({ error }) => {
+            if (error) void fetchMenuItems();
+          });
+        return;
+      }
+      const prev = menuItemsRef.current;
+      const exists = prev.some((m) => m.id === item.id);
+      const next = (
+        exists ? prev.map((m) => (m.id === item.id ? item : m)) : [...prev, item]
+      ).sort((a, b) => a.sortOrder - b.sortOrder);
+      commitFallbackMenu(next);
+    },
+    [useDb, verifiedPin, fetchMenuItems, commitFallbackMenu]
+  );
+
+  const deleteMenuItem = useCallback(
+    (id: string) => {
+      if (useDb && supabase) {
+        setMenuItems((prev) => prev.filter((m) => m.id !== id));
+        void supabase
+          .rpc('admin_delete_menu_item', { admin_pin: verifiedPin ?? '', p_id: id })
+          .then(({ error }) => {
+            if (error) void fetchMenuItems();
+          });
+        return;
+      }
+      commitFallbackMenu(menuItemsRef.current.filter((m) => m.id !== id));
+    },
+    [useDb, verifiedPin, fetchMenuItems, commitFallbackMenu]
+  );
+
+  const moveMenuItem = useCallback(
+    (id: string, direction: 'up' | 'down') => {
+      const ordered = [...menuItemsRef.current].sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      );
+      const index = ordered.findIndex((m) => m.id === id);
+      if (index === -1) return;
+      const target = direction === 'up' ? index - 1 : index + 1;
+      if (target < 0 || target >= ordered.length) return;
+      [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+      // Reassign 1..N so sort order stays dense and authoritative.
+      const reordered = ordered.map((item, i) => ({ ...item, sortOrder: i + 1 }));
+      const pIds = reordered.map((item) => item.id);
+
+      if (useDb && supabase) {
+        setMenuItems(reordered);
+        void supabase
+          .rpc('admin_reorder_menu', { admin_pin: verifiedPin ?? '', p_ids: pIds })
+          .then(({ error }) => {
+            if (error) void fetchMenuItems();
+          });
+        return;
+      }
+      commitFallbackMenu(reordered);
+    },
+    [useDb, verifiedPin, fetchMenuItems, commitFallbackMenu]
+  );
+
   const updateAddress = useCallback((nextAddress: string) => {
     setAddress(nextAddress);
     // Typing an address takes over zone detection from any selected chip.
@@ -312,7 +566,8 @@ export function useStoreState() {
   // Zone detection source: the selected quick-street chip wins until the
   // customer types an address; then the typed text drives detection again.
   const zoneSource = selectedZoneStreet ?? address;
-  const detectedZone = detectZoneFromAddress(zoneSource);
+  const detectedTown = detectTownFromAddress(zoneSource);
+  const detectedZone = townZone(detectedTown);
   const zone2MinEur = Math.round(settings.zone2MinGbp / EUR_TO_GBP);
   const activeZoneMinEur = detectedZone === 2 ? zone2MinEur : settings.zone1MinEur;
 
@@ -345,6 +600,7 @@ export function useStoreState() {
         totalGbp: Number(totalGbp.toFixed(2)),
         currencyDisplay: zone === 2 ? 'GBP' : 'EUR',
         status: 'pending',
+        isPaid: false,
         createdAt: new Date().toISOString(),
       });
 
@@ -372,6 +628,7 @@ export function useStoreState() {
           total_gbp: order.totalGbp,
           currency_display: order.currencyDisplay,
           status: 'pending' as const,
+          is_paid: false,
           created_at: order.createdAt,
         });
 
@@ -413,28 +670,68 @@ export function useStoreState() {
     [address, cart, useDb, detectedZone, fetchSettingsRow]
   );
 
-  const verifyOrder = useCallback(
-    (orderId: string) => {
+  const setOrderStatus = useCallback(
+    (orderId: string, status: OrderStatus) => {
+      // An order can only go out for delivery once its payment is confirmed.
+      const target = ordersRef.current.find((o) => o.id === orderId);
+      if (status === 'out_for_delivery' && target && !target.isPaid) {
+        return;
+      }
       if (useDb && supabase) {
+        // Optimistic: apply locally now, resync from the server if the RPC fails.
+        setOrders((prev) =>
+          prev.map((order) => (order.id === orderId ? { ...order, status } : order))
+        );
         supabase
-          .rpc('admin_verify_order', { admin_pin: verifiedPin ?? '', order_id: orderId })
+          .rpc('admin_set_order_status', {
+            admin_pin: verifiedPin ?? '',
+            order_id: orderId,
+            new_status: status,
+          })
           .then(({ error }) => {
             if (error) {
               // Resync from server (bad PIN, race, etc.)
               void refreshAdminOrdersRef.current?.();
-              return;
             }
-            setOrders((prev) =>
-              prev.map((order) =>
-                order.id === orderId ? { ...order, status: 'verified' as const } : order
-              )
-            );
           });
         return;
       }
       setOrders((prev) => {
         const updated = prev.map((order) =>
-          order.id === orderId ? { ...order, status: 'verified' as const } : order
+          order.id === orderId ? { ...order, status } : order
+        );
+        writeStorage(STORAGE_KEYS.orders, updated);
+        return updated;
+      });
+    },
+    [useDb, verifiedPin]
+  );
+
+  const markOrderPaid = useCallback(
+    (orderId: string) => {
+      if (useDb && supabase) {
+        // Optimistic: apply locally now, resync from the server if the RPC fails.
+        setOrders((prev) =>
+          prev.map((order) =>
+            order.id === orderId ? { ...order, isPaid: true } : order
+          )
+        );
+        supabase
+          .rpc('admin_mark_order_paid', {
+            admin_pin: verifiedPin ?? '',
+            order_id: orderId,
+          })
+          .then(({ error }) => {
+            if (error) {
+              // Resync from server (bad PIN, race, etc.)
+              void refreshAdminOrdersRef.current?.();
+            }
+          });
+        return;
+      }
+      setOrders((prev) => {
+        const updated = prev.map((order) =>
+          order.id === orderId ? { ...order, isPaid: true } : order
         );
         writeStorage(STORAGE_KEYS.orders, updated);
         return updated;
@@ -446,8 +743,27 @@ export function useStoreState() {
   const lockAdmin = useCallback(() => {
     setVerifiedPin(null);
     writeSessionPin(null);
+    seenOrderIdsRef.current = null;
     if (useDb) setOrders([]);
   }, [useDb]);
+
+  // Called on every admin orders fetch. The first fetch after unlocking only
+  // seeds the seen-set silently; later unknown IDs raise the alert + chime.
+  const absorbFetchedOrders = useCallback((nextOrders: Order[]) => {
+    const seen = seenOrderIdsRef.current;
+    if (seen === null) {
+      seenOrderIdsRef.current = new Set(nextOrders.map((o) => o.id));
+      return;
+    }
+    const fresh = nextOrders.filter((o) => !seen.has(o.id));
+    if (fresh.length === 0) return;
+    for (const o of fresh) seen.add(o.id);
+    setNewOrderAlertCount((count) => count + fresh.length);
+    setNewOrderAlertSummary(
+      fresh[0] ? `${fresh[0].customerName} · ${fresh[0].itemsSummary}` : null
+    );
+    if (soundEnabledRef.current) playNewOrderChime();
+  }, []);
 
   const refreshAdminOrders = useCallback(async () => {
     if (!useDb || !supabase || !verifiedPin) return;
@@ -466,11 +782,13 @@ export function useStoreState() {
         }
         return;
       }
-      setOrders(((data ?? []) as DbOrderRow[]).map(rowToOrder));
+      const fetched = ((data ?? []) as DbOrderRow[]).map(rowToOrder);
+      setOrders(fetched);
+      absorbFetchedOrders(fetched);
     } finally {
       refreshInFlight.current = false;
     }
-  }, [useDb, verifiedPin, lockAdmin]);
+  }, [useDb, verifiedPin, lockAdmin, absorbFetchedOrders]);
 
   refreshAdminOrdersRef.current = refreshAdminOrders;
 
@@ -487,7 +805,9 @@ export function useStoreState() {
         }
         writeSessionPin(pin);
         setVerifiedPin(pin);
-        setOrders(((data ?? []) as DbOrderRow[]).map(rowToOrder));
+        const fetched = ((data ?? []) as DbOrderRow[]).map(rowToOrder);
+        seenOrderIdsRef.current = new Set(fetched.map((o) => o.id));
+        setOrders(fetched);
         return true;
       }
       // Fallback mode: dev PIN, orders already loaded from localStorage.
@@ -519,9 +839,11 @@ export function useStoreState() {
       )
       .subscribe();
 
+    // Fast polling net for orders while the panel is unlocked, so the chime
+    // fires within seconds of a new order even if realtime drops an event.
     const interval = window.setInterval(() => {
       void refreshAdminOrders();
-    }, 20000);
+    }, 8000);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') void refreshAdminOrders();
@@ -543,6 +865,10 @@ export function useStoreState() {
     settings,
     orders,
     cart,
+    menuItems,
+    upsertMenuItem,
+    deleteMenuItem,
+    moveMenuItem,
     address,
     zoneSource,
     detectedZone,
@@ -555,6 +881,11 @@ export function useStoreState() {
     adminUnlocked,
     unlockAdmin,
     lockAdmin,
+    soundEnabled,
+    toggleSound,
+    newOrderAlertCount,
+    newOrderAlertSummary,
+    dismissNewOrderAlert,
     updateSettings,
     toggleStoreOpen,
     updateAddress,
@@ -563,6 +894,7 @@ export function useStoreState() {
     adjustCartQty,
     clearCart,
     submitOrder,
-    verifyOrder,
+    setOrderStatus,
+    markOrderPaid,
   };
 }

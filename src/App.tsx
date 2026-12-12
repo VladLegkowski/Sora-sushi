@@ -35,6 +35,10 @@ export function App() {
     settings,
     orders,
     cart,
+    menuItems,
+    upsertMenuItem,
+    deleteMenuItem,
+    moveMenuItem,
     address,
     detectedZone,
     zone2MinEur,
@@ -46,6 +50,11 @@ export function App() {
     zoneSource,
     adminUnlocked,
     unlockAdmin,
+    soundEnabled,
+    toggleSound,
+    newOrderAlertCount,
+    newOrderAlertSummary,
+    dismissNewOrderAlert,
     updateSettings,
     toggleStoreOpen,
     updateAddress,
@@ -53,7 +62,8 @@ export function App() {
     addToCart,
     adjustCartQty,
     submitOrder,
-    verifyOrder,
+    setOrderStatus,
+    markOrderPaid,
   } = useStoreState();
 
   return (
@@ -76,8 +86,18 @@ export function App() {
               orders={orders}
               onToggleStoreOpen={toggleStoreOpen}
               onUpdateSettings={updateSettings}
-              onVerifyOrder={verifyOrder}
+              onSetOrderStatus={setOrderStatus}
+              onMarkOrderPaid={markOrderPaid}
               onExitKitchen={exitKitchen}
+              soundEnabled={soundEnabled}
+              onToggleSound={toggleSound}
+              newOrderAlertCount={newOrderAlertCount}
+              newOrderAlertSummary={newOrderAlertSummary}
+              onDismissNewOrderAlert={dismissNewOrderAlert}
+              menuItems={menuItems}
+              onUpsertMenuItem={upsertMenuItem}
+              onDeleteMenuItem={deleteMenuItem}
+              onMoveMenuItem={moveMenuItem}
             />
           </main>
         ) : (
@@ -98,11 +118,13 @@ export function App() {
                 zone1MinEur={settings.zone1MinEur}
                 zone2MinGbp={settings.zone2MinGbp}
                 zone2MinEur={zone2MinEur}
+                pausedTowns={settings.pausedTowns}
               />
             </section>
 
             <MenuSection
               isOpen={settings.isOpen}
+              menuItems={menuItems}
               cart={cart}
               onAddToCart={addToCart}
             />
@@ -128,6 +150,7 @@ export function App() {
         open={cartDrawerOpen}
         onClose={() => setCartDrawerOpen(false)}
         isOpen={settings.isOpen}
+        menuItems={menuItems}
         cart={cart}
         cartCount={cartCount}
         cartTotalEur={cartTotalEur}
@@ -138,6 +161,7 @@ export function App() {
         activeZoneMinEur={activeZoneMinEur}
         zone1MinEur={settings.zone1MinEur}
         zone2MinGbp={settings.zone2MinGbp}
+        pausedTowns={settings.pausedTowns}
         nextOrderRef={nextOrderRef}
         onAdjustQty={adjustCartQty}
         onSubmitOrder={submitOrder}
