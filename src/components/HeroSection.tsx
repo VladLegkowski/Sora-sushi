@@ -25,7 +25,7 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
           Artisan Sushi, Rolled to Order
         </h1>
         <p className="font-body text-[14px] md:text-[16px] leading-[22px] text-on-primary/90 max-w-prose">
-          Delivering to La Línea &amp; Gibraltar
+          Delivering across La Línea, Gibraltar, Alcaidesa &amp; Sotogrande
         </p>
       </div>
     </div>

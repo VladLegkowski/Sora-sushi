@@ -1,10 +1,10 @@
-import { MapPin } from 'lucide-react';
 import { QUICK_STREETS } from '../data/menuData';
 import { DeliveryZoneId } from '../types';
 
 interface DeliveryZoneMapCardProps {
-  address: string;
-  onChangeAddress: (next: string) => void;
+  /** Text used for zone detection: the selected quick street, or the typed address. */
+  zoneSource: string;
+  onSelectZone: (street: string | null) => void;
   detectedZone: DeliveryZoneId;
   zone1MinEur: number;
   zone2MinGbp: number;
@@ -12,14 +12,14 @@ interface DeliveryZoneMapCardProps {
 }
 
 export function DeliveryZoneMapCard({
-  address,
-  onChangeAddress,
+  zoneSource,
+  onSelectZone,
   detectedZone,
   zone1MinEur,
   zone2MinGbp,
   zone2MinEur,
 }: DeliveryZoneMapCardProps) {
-  const lower = address.toLowerCase();
+  const lower = zoneSource.toLowerCase();
   const pinCoords =
     detectedZone === 2
       ? lower.includes('sotogrande')
@@ -51,33 +51,15 @@ export function DeliveryZoneMapCard({
           </span>
         </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-[11px] font-semibold tracking-[0.2px] text-on-surface-variant">
-            Check Your Street Address
-          </span>
-          <div className="relative flex items-center">
-            <MapPin
-              className="w-4 h-4 absolute left-3 text-primary pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => onChangeAddress(e.target.value)}
-              placeholder="Type street (e.g. Calle Real or Main St, Gibraltar)"
-              className="w-full rounded-[10px] bg-surface border border-outline-variant pl-9 pr-3 py-2 font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        </label>
-
         <div className="flex flex-wrap gap-1.5">
           {QUICK_STREETS.map((street) => {
-            const isSelected = address.toLowerCase() === street.full.toLowerCase();
+            const isSelected = zoneSource.toLowerCase() === street.full.toLowerCase();
             return (
               <button
                 key={street.full}
                 type="button"
-                onClick={() => onChangeAddress(street.full)}
+                onClick={() => onSelectZone(isSelected ? null : street.full)}
+                aria-pressed={isSelected}
                 className={`px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
                   isSelected
                     ? 'bg-primary-container border-primary/40 text-on-primary-container'
@@ -149,7 +131,7 @@ export function DeliveryZoneMapCard({
           />
 
           {/* Area Markers */}
-          <circle cx="80" cy="108" r="2.5" fill="#777775" />
+          <circle cx="80" cy="108" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
           <text
             x="26"
             y="102"
@@ -161,7 +143,7 @@ export function DeliveryZoneMapCard({
             San Roque
           </text>
 
-          <circle cx="166" cy="92" r="3" fill="#E86A58" stroke="#FFFFFF" strokeWidth="1" />
+          <circle cx="166" cy="92" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
           <text
             x="174"
             y="95"
@@ -170,10 +152,10 @@ export function DeliveryZoneMapCard({
             fontWeight="600"
             fill="#1A1A1A"
           >
-            Alcaidesa
+            Alcaidesa / San Roque Club
           </text>
 
-          <circle cx="210" cy="62" r="3.5" fill="#E86A58" stroke="#FFFFFF" strokeWidth="1" />
+          <circle cx="210" cy="62" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
           <text
             x="218"
             y="65"
@@ -208,6 +190,7 @@ export function DeliveryZoneMapCard({
           </text>
 
           {/* Gibraltar Base Label */}
+          <circle cx="126" cy="168" r="3.5" fill="#777775" stroke="#FFFFFF" strokeWidth="1" />
           <text
             x="136"
             y="172"
@@ -223,7 +206,7 @@ export function DeliveryZoneMapCard({
           <circle
             cx={pinCoords.cx}
             cy={pinCoords.cy}
-            r="5"
+            r="5.5"
             fill="#E86A58"
             stroke="#FFFFFF"
             strokeWidth="1.5"
@@ -274,7 +257,7 @@ export function DeliveryZoneMapCard({
           }`}
         >
           <span className="font-label text-[11px] font-semibold text-on-secondary-container">
-            Zone 2: Gibraltar, Alcaidesa &amp; Sotogrande
+            Zone 2: Gibraltar, Alcaidesa / San Roque &amp; Soto
           </span>
           <span className="font-mono text-[12px] font-medium text-on-secondary-container tabular-nums">
             £{zone2MinGbp} / €{zone2MinEur} Min

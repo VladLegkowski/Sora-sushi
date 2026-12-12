@@ -24,6 +24,7 @@ interface CartDrawerProps {
   cartTotalEur: number;
   cartTotalGbp: number;
   address: string;
+  onChangeAddress: (next: string) => void;
   detectedZone: DeliveryZoneId;
   activeZoneMinEur: number;
   zone1MinEur: number;
@@ -32,11 +33,10 @@ interface CartDrawerProps {
   onAdjustQty: (itemId: string, delta: number) => void;
   onSubmitOrder: (payload: {
     customerName: string;
-    customerEmail?: string;
+    customerPhone?: string;
     paymentMethod: PaymentMethodId;
     orderRef: string;
-  }) => Order;
-  onGoToAdmin: () => void;
+  }) => Promise<Order | null>;
 }
 
 const PAYMENT_ICON_MAP: Record<PaymentMethodId, typeof Smartphone> = {
@@ -55,6 +55,7 @@ export function CartDrawer({
   cartTotalEur,
   cartTotalGbp,
   address,
+  onChangeAddress,
   detectedZone,
   activeZoneMinEur,
   zone1MinEur,
@@ -62,13 +63,14 @@ export function CartDrawer({
   nextOrderRef,
   onAdjustQty,
   onSubmitOrder,
-  onGoToAdmin,
 }: CartDrawerProps) {
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('bizum');
   const [copied, setCopied] = useState(false);
   const [customerName, setCustomerName] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [closedNotice, setClosedNotice] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -82,6 +84,10 @@ export function CartDrawer({
   useEffect(() => {
     setCopied(false);
   }, [selectedPayment]);
+
+  useEffect(() => {
+    if (open) setClosedNotice(false);
+  }, [open]);
 
   if (!open) return null;
 
@@ -98,15 +104,31 @@ export function CartDrawer({
     window.setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleConfirm = () => {
-    if (!isOpen || cart.length === 0) return;
-    const order = onSubmitOrder({
+  const handleConfirm = async () => {
+    if (!isOpen || cart.length === 0 || address.trim() === '' || submitting) return;
+    setSubmitting(true);
+    setClosedNotice(false);
+    const order = await onSubmitOrder({
       customerName: customerName.trim() || 'Guest Customer',
-      customerEmail: customerEmail.trim() || undefined,
+      customerPhone: customerPhone.trim() || undefined,
       paymentMethod: selectedPayment,
       orderRef: nextOrderRef,
     });
+    setSubmitting(false);
+    if (!order) {
+      // Insert rejected server-side (e.g. store just closed): settings have
+      // been re-synced by the hook, so show the inline notice instead of the
+      // confirmation screen.
+      setClosedNotice(true);
+      return;
+    }
     setConfirmedOrder(order);
+    // Reset the checkout form for the next order.
+    setCustomerName('');
+    setCustomerPhone('');
+    setSelectedPayment('bizum');
+    setCopied(false);
+    onChangeAddress('');
   };
 
   const handleClose = () => {
@@ -195,18 +217,8 @@ export function CartDrawer({
             <div className="flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  handleClose();
-                  onGoToAdmin();
-                }}
-                className="w-full rounded-[10px] bg-primary text-on-primary px-4 py-3 font-label text-[14px] font-semibold hover:opacity-90 transition-opacity"
-              >
-                Verify in Owner Panel
-              </button>
-              <button
-                type="button"
                 onClick={handleClose}
-                className="w-full rounded-[10px] bg-surface-container-low border border-outline-variant text-on-surface px-4 py-2.5 font-label text-[13px] font-semibold hover:bg-surface-container transition-colors"
+                className="w-full rounded-[10px] bg-primary text-on-primary px-4 py-3 font-label text-[14px] font-semibold hover:opacity-90 transition-opacity"
               >
                 Back to Storefront
               </button>
@@ -240,7 +252,7 @@ export function CartDrawer({
                   {detectedZone === 1
                     ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
                     : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (£${zone2MinGbp} / €${activeZoneMinEur} min)`}{' '}
-                  · {address || 'Calle Real 42, La Línea'}
+                  · {address.trim() || 'Enter your address below'}
                 </p>
               </section>
 
@@ -333,14 +345,25 @@ export function CartDrawer({
                     className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
                   <input
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="Email for confirmation"
-                    aria-label="Customer email"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Mobile (e.g. +34 600 123 456)"
+                    aria-label="Mobile phone number"
                     className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
                 </div>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => onChangeAddress(e.target.value)}
+                  aria-label="Delivery street address"
+                  placeholder="Address (e.g. Calle Real 42)"
+                  required
+                  className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                />
               </section>
 
               {/* Manual Peer-to-Peer Payment Selector */}
@@ -440,13 +463,22 @@ export function CartDrawer({
             </main>
 
             {/* Sticky Checkout Action */}
-            <footer className="sticky bottom-0 z-20 p-4 bg-surface border-t border-outline-variant">
+            <footer className="sticky bottom-0 z-20 p-4 bg-surface border-t border-outline-variant flex flex-col gap-2">
+              {closedNotice && (
+                <div
+                  role="alert"
+                  className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2.5 flex items-center gap-2 font-label text-[12px] font-semibold"
+                >
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Sorry, tonight&apos;s batch just closed for new orders.</span>
+                </div>
+              )}
               <button
                 type="button"
-                disabled={!isOpen || cart.length === 0}
+                disabled={!isOpen || cart.length === 0 || address.trim() === '' || submitting}
                 onClick={handleConfirm}
                 className={`w-full rounded-[10px] px-4 py-3 flex items-center justify-center gap-2 font-label text-[14px] font-semibold transition-all duration-150 ${
-                  !isOpen || cart.length === 0
+                  !isOpen || cart.length === 0 || address.trim() === '' || submitting
                     ? 'bg-surface-container text-on-surface-variant cursor-not-allowed'
                     : 'bg-secondary text-on-secondary hover:opacity-90 active:scale-[0.99]'
                 }`}
@@ -455,7 +487,9 @@ export function CartDrawer({
                 <span>
                   {!isOpen
                     ? 'Kitchen Paused — Back Tomorrow'
-                    : 'Confirm Order & Notify Kitchen'}
+                    : submitting
+                      ? 'Sending Order…'
+                      : 'Confirm Order & Notify Kitchen'}
                 </span>
               </button>
             </footer>

@@ -6,20 +6,16 @@ interface HeaderProps {
   activeView: ActiveView;
   onChangeView: (view: ActiveView) => void;
   isOpen: boolean;
-  onToggleStoreOpen: () => void;
   cartCount: number;
   onOpenCart: () => void;
-  pendingOrdersCount: number;
 }
 
 export function Header({
   activeView,
   onChangeView,
   isOpen,
-  onToggleStoreOpen,
   cartCount,
   onOpenCart,
-  pendingOrdersCount,
 }: HeaderProps) {
   const scrollToSection = (sectionId: string) => {
     if (activeView !== 'storefront') {
@@ -68,27 +64,12 @@ export function Header({
           >
             Tonight&apos;s Menu
           </button>
-          <button
-            type="button"
-            onClick={() => onChangeView(activeView === 'admin' ? 'storefront' : 'admin')}
-            className={`font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeView === 'admin'
-                ? 'text-primary underline underline-offset-4 decoration-2'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            {activeView === 'admin'
-              ? 'Storefront'
-              : `Owner Panel${pendingOrdersCount > 0 ? ` (${pendingOrdersCount})` : ''}`}
-          </button>
         </nav>
 
         {/* Zone 3: Status & Primary Cart Action */}
         <div className="flex items-center gap-2 md:gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleStoreOpen}
-            title="Click to toggle Open / Sold Out status"
+          <div
+            role="status"
             className={`inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full font-label text-[12px] font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 ${
               isOpen
                 ? 'bg-success-container text-on-success-container'
@@ -102,8 +83,9 @@ export function Header({
             <span className="hidden sm:inline">
               {isOpen ? "Open for Tonight's Batch" : 'Sold Out - Back Tomorrow'}
             </span>
-            <span className="sm:hidden">{isOpen ? 'Open' : 'Sold Out'}</span>
-          </button>
+            <span className="sm:hidden">{isOpen ? "Open for Tonight's Batch" : 'Sold Out - Back Tomorrow'}
+</span>
+          </div>
 
           <button
             type="button"

@@ -46,7 +46,7 @@ export type OrderStatus = 'pending' | 'verified';
 export interface Order {
   id: string;
   customerName: string;
-  customerEmail?: string;
+  customerPhone?: string;
   address: string;
   zone: DeliveryZoneId;
   paymentMethod: PaymentMethodId;

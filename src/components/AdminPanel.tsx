@@ -8,6 +8,7 @@ interface AdminPanelProps {
   onToggleStoreOpen: () => void;
   onUpdateSettings: (next: Partial<StoreSettings>) => void;
   onVerifyOrder: (orderId: string) => void;
+  onExitKitchen: () => void;
 }
 
 const PAYMENT_DISPLAY_LABEL: Record<Order['paymentMethod'], string> = {
@@ -23,6 +24,7 @@ export function AdminPanel({
   onToggleStoreOpen,
   onUpdateSettings,
   onVerifyOrder,
+  onExitKitchen,
 }: AdminPanelProps) {
   const [zone1Input, setZone1Input] = useState(String(settings.zone1MinEur));
   const [zone2Input, setZone2Input] = useState(String(settings.zone2MinGbp));
@@ -48,7 +50,7 @@ export function AdminPanel({
   const handleVerify = (order: Order) => {
     onVerifyOrder(order.id);
     setEmailToast(
-      `Acceptance email sent to ${order.customerEmail || order.customerName} for #${order.id}`
+      `Acceptance sent to ${order.customerPhone || order.customerName} for #${order.id}`
     );
     window.setTimeout(() => setEmailToast(null), 3500);
   };
@@ -65,9 +67,18 @@ export function AdminPanel({
             Manage tonight&apos;s batch availability, zone minimums, and incoming transfers
           </p>
         </div>
-        <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[12px] font-medium text-on-surface whitespace-nowrap shrink-0">
-          {settings.isOpen ? 'Kitchen Live' : 'Batch Paused'}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[12px] font-medium text-on-surface whitespace-nowrap">
+            {settings.isOpen ? 'Kitchen Live' : 'Batch Paused'}
+          </span>
+          <button
+            type="button"
+            onClick={onExitKitchen}
+            className="rounded-[8px] border border-outline-variant bg-surface-container-low px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors whitespace-nowrap"
+          >
+            Back to Storefront
+          </button>
+        </div>
       </div>
 
       {/* 1. Massive Master Store Toggle */}

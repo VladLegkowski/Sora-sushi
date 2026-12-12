@@ -1,15 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
 import { DeliveryZoneMapCard } from './components/DeliveryZoneMapCard';
 import { ActiveView, Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
+import { PinGate } from './components/PinGate';
 import { useStoreState } from './store/useStoreState';
 
+function clearHash() {
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
 export function App() {
-  const [activeView, setActiveView] = useState<ActiveView>('storefront');
+  const [isKitchen, setIsKitchen] = useState(() => window.location.hash === '#kitchen');
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      setIsKitchen(window.location.hash === '#kitchen');
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const activeView: ActiveView = isKitchen ? 'admin' : 'storefront';
+
+  const exitKitchen = () => {
+    setIsKitchen(false);
+    clearHash();
+  };
 
   const {
     settings,
@@ -23,30 +43,47 @@ export function App() {
     cartTotalEur,
     cartTotalGbp,
     nextOrderRef,
+    zoneSource,
+    adminUnlocked,
+    unlockAdmin,
     updateSettings,
     toggleStoreOpen,
     updateAddress,
+    selectZoneStreet,
     addToCart,
     adjustCartQty,
     submitOrder,
     verifyOrder,
   } = useStoreState();
 
-  const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
-
   return (
     <div className="min-h-screen bg-surface text-on-surface flex flex-col">
       <Header
         activeView={activeView}
-        onChangeView={setActiveView}
+        onChangeView={(view) => {
+          if (view === 'storefront') exitKitchen();
+        }}
         isOpen={settings.isOpen}
-        onToggleStoreOpen={toggleStoreOpen}
         cartCount={cartCount}
         onOpenCart={() => setCartDrawerOpen(true)}
-        pendingOrdersCount={pendingOrdersCount}
       />
 
-      {activeView === 'storefront' ? (
+      {isKitchen ? (
+        adminUnlocked ? (
+          <main className="flex-1">
+            <AdminPanel
+              settings={settings}
+              orders={orders}
+              onToggleStoreOpen={toggleStoreOpen}
+              onUpdateSettings={updateSettings}
+              onVerifyOrder={verifyOrder}
+              onExitKitchen={exitKitchen}
+            />
+          </main>
+        ) : (
+          <PinGate onBack={exitKitchen} onSubmitPin={unlockAdmin} />
+        )
+      ) : (
         <>
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 md:py-6 flex flex-col gap-8">
             <section
@@ -55,8 +92,8 @@ export function App() {
             >
               <HeroSection isOpen={settings.isOpen} />
               <DeliveryZoneMapCard
-                address={address}
-                onChangeAddress={updateAddress}
+                zoneSource={zoneSource}
+                onSelectZone={selectZoneStreet}
                 detectedZone={detectedZone}
                 zone1MinEur={settings.zone1MinEur}
                 zone2MinGbp={settings.zone2MinGbp}
@@ -85,16 +122,6 @@ export function App() {
             </button>
           </div>
         </>
-      ) : (
-        <main className="flex-1">
-          <AdminPanel
-            settings={settings}
-            orders={orders}
-            onToggleStoreOpen={toggleStoreOpen}
-            onUpdateSettings={updateSettings}
-            onVerifyOrder={verifyOrder}
-          />
-        </main>
       )}
 
       <CartDrawer
@@ -106,6 +133,7 @@ export function App() {
         cartTotalEur={cartTotalEur}
         cartTotalGbp={cartTotalGbp}
         address={address}
+        onChangeAddress={updateAddress}
         detectedZone={detectedZone}
         activeZoneMinEur={activeZoneMinEur}
         zone1MinEur={settings.zone1MinEur}
@@ -113,7 +141,6 @@ export function App() {
         nextOrderRef={nextOrderRef}
         onAdjustQty={adjustCartQty}
         onSubmitOrder={submitOrder}
-        onGoToAdmin={() => setActiveView('admin')}
       />
     </div>
   );

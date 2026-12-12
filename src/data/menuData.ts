@@ -144,8 +144,8 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ML-408',
     customerName: 'Lucía Fernández',
-    customerEmail: 'lucia.fernandez@example.es',
-    address: 'Calle Real 42, La Línea',
+    customerPhone: '+34 611 234 567',
+    address: 'La Línea',
     zone: 1,
     paymentMethod: 'bizum',
     itemsSummary: '1x Fresh Salmon Maki, 1x Sora Sushi Evening Combo',
@@ -158,8 +158,8 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ML-407',
     customerName: 'James Gomez',
-    customerEmail: 'james.gomez@example.gi',
-    address: 'Main Street 118, Gibraltar',
+    customerPhone: '+350 540 123456',
+    address: 'Gibraltar',
     zone: 2,
     paymentMethod: 'revolut',
     itemsSummary: '2x Spicy Salmon Dragon Roll, 1x Salmon & Tuna Nigiri Duo',
@@ -172,7 +172,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ML-406',
     customerName: 'Sofia Navarro',
-    customerEmail: 'sofia.navarro@example.es',
+    customerPhone: '+34 622 987 654',
     address: 'Paseo Marítimo 14, La Línea',
     zone: 1,
     paymentMethod: 'paypal',
@@ -186,8 +186,8 @@ export const INITIAL_ORDERS: Order[] = [
 ];
 
 export const QUICK_STREETS = [
-  { label: 'Calle Real, La Línea', full: 'Calle Real 42, La Línea' },
-  { label: 'Main St, Gibraltar', full: 'Main Street 118, Gibraltar' },
-  { label: 'Alcaidesa', full: 'La Alcaidesa, San Roque' },
+  { label: 'La Línea', full: 'La Línea' },
+  { label: 'Gibraltar', full: 'Gibraltar' },
+  { label: 'Alcaidesa / San Roque Club', full: 'La Alcaidesa, San Roque Club' },
   { label: 'Sotogrande', full: 'Paseo del Parque, Sotogrande' },
 ];
