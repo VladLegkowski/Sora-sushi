@@ -5,6 +5,8 @@ import {
   Banknote,
   Check,
   Copy,
+  Loader2,
+  LocateFixed,
   MapPin,
   Minus,
   PauseCircle,
@@ -31,6 +33,7 @@ import {
   extractAddressAndPin,
   isPostcodePaused,
   postcodeToTown,
+  reverseGeocodeCoords,
   searchLocalAddresses,
 } from '../utils/geocoding';
 
@@ -85,6 +88,16 @@ const PAYMENT_ICON_MAP: Record<PaymentMethodId, typeof Smartphone> = {
   cash: Banknote,
 };
 
+// Compares two address texts ignoring all digits, so a GPS-captured street
+// like "Avenida del Estrecho 114-128, La Línea de la Concepción, 11315" is
+// still recognized when the customer edits just the door number ("…118, …").
+function sameStreetIgnoringNumbers(a: string, b: string): boolean {
+  const norm = (s: string) =>
+    s.toLowerCase().replace(/\d+/g, '').replace(/\s+/g, ' ').trim();
+  const normalized = norm(a);
+  return normalized !== '' && normalized === norm(b);
+}
+
 export function CartDrawer({
   open,
   onClose,
@@ -120,6 +133,27 @@ export function CartDrawer({
   const [selectedSuggestion, setSelectedSuggestion] = useState<AddressSuggestion | null>(null);
   const debounceRef = useRef<number | null>(null);
   const suggestBoxRef = useRef<HTMLDivElement | null>(null);
+  // Sequence guard for queued Nominatim lookups (see the debounced search).
+  const searchSeqRef = useRef(0);
+  // "Use GPS": browser geolocation + reverse geocode. The captured pin lives
+  // in selectedSuggestion (lat, lon, postcode, isAllowed) so it survives the
+  // customer appending a flat/door number to the address text.
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState<string | null>(null);
+  // Raw device coordinates captured by "Use GPS". Kept separately from
+  // selectedSuggestion so the exact pin survives the customer correcting the
+  // street label afterwards (reverse geocoding can return an urbanization
+  // lane instead of the nearby street, per OSM data).
+  const [gpsPin, setGpsPin] = useState<AddressSuggestion | null>(null);
+  // True while a queued Nominatim lookup for the typed address is in flight.
+  const [searchingAddress, setSearchingAddress] = useState(false);
+  // True when the last lookup failed (throttled/offline) — the customer gets
+  // a visible "unavailable" line instead of a silently empty dropdown.
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
+  // True when a lookup succeeded but found nothing — Nominatim has no
+  // partial street-name matching, so an incomplete name like "Avenida del"
+  // legitimately returns nothing until enough of the street is typed.
+  const [noMatches, setNoMatches] = useState(false);
   // Free chopsticks & cutlery sets ("how many people?"), clamped 0–12.
   const [cutleryCount, setCutleryCount] = useState(2);
   const clampCutlery = (next: number) => Math.max(0, Math.min(12, next));
@@ -182,10 +216,15 @@ export function CartDrawer({
   // Debounced Nominatim search: fire 400ms after typing pauses (min 3 chars).
   // Skipped when the current text IS the selected suggestion's label, so
   // picking a suggestion doesn't immediately re-search and re-open the list.
+  // Door-number edits of the captured street still re-search: the typed
+  // number is spliced into the suggestion labels by searchLocalAddresses.
   useEffect(() => {
     if (!open) {
       setSuggestions([]);
       setShowSuggestions(false);
+      setSearchingAddress(false);
+      setSearchUnavailable(false);
+      setNoMatches(false);
       return;
     }
     const trimmed = address.trim();
@@ -196,13 +235,38 @@ export function CartDrawer({
     ) {
       setSuggestions([]);
       setShowSuggestions(false);
+      setSearchingAddress(false);
+      setSearchUnavailable(false);
+      setNoMatches(false);
       return;
     }
+    const seq = ++searchSeqRef.current;
+    setSearchingAddress(true);
+    setSearchUnavailable(false);
+    setNoMatches(false);
     debounceRef.current = window.setTimeout(() => {
-      void searchLocalAddresses(trimmed).then((results) => {
-        setSuggestions(results);
-        setShowSuggestions(results.length > 0);
-      });
+      searchLocalAddresses(trimmed).then(
+        (results) => {
+          // The shared request queue can resolve older searches late (they
+          // are spaced ≥1.1s apart); only the newest query may render rows.
+          if (searchSeqRef.current !== seq) return;
+          setSearchingAddress(false);
+          setNoMatches(results.length === 0);
+          setSuggestions(results);
+          // Always show the dropdown whenever there is at least one match —
+          // even a single exact match, so the customer can tap the validated
+          // suggestion to capture its map pin.
+          setShowSuggestions(results.length > 0);
+        },
+        () => {
+          // Service unreachable/throttled: never cache, never block typing.
+          if (searchSeqRef.current !== seq) return;
+          setSearchingAddress(false);
+          setSuggestions([]);
+          setShowSuggestions(false);
+          setSearchUnavailable(true);
+        }
+      );
     }, 400);
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
@@ -220,10 +284,82 @@ export function CartDrawer({
     // picked, but never let one through if it somehow fires.
     if (!suggestion.isAllowed) return;
     if (suggestion.townId !== null && pausedTowns.includes(suggestion.townId)) return;
+    // The picked suggestion's street-level coords take over from any
+    // previously captured device pin.
+    setGpsPin(null);
     setSelectedSuggestion(suggestion);
     onChangeAddress(suggestion.displayLabel);
     setSuggestions([]);
     setShowSuggestions(false);
+    setSearchingAddress(false);
+    setSearchUnavailable(false);
+  };
+
+  // "Use GPS": ask the browser for coordinates, reverse-geocode them into a
+  // street + postcode suggestion, and capture the exact pin. An out-of-area
+  // result still fills the address — the outOfArea guard then blocks
+  // checkout and shows the delivery-area banner, same as manual typing.
+  const handleUseGps = () => {
+    if (locatingGps) return;
+    if (!navigator.geolocation) {
+      setGpsNotice('Your browser does not support GPS location — please type your address.');
+      return;
+    }
+    setLocatingGps(true);
+    setGpsNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        void reverseGeocodeCoords(latitude, longitude).then((suggestion) => {
+          setLocatingGps(false);
+          if (!suggestion) {
+            setGpsNotice('Could not resolve your street from GPS — please type your address.');
+            return;
+          }
+          setSuggestions([]);
+          setShowSuggestions(false);
+          setGpsPin(suggestion);
+          setSelectedSuggestion(suggestion);
+          onChangeAddress(suggestion.displayLabel);
+        });
+      },
+      (error) => {
+        setLocatingGps(false);
+        setGpsNotice(
+          error.code === error.PERMISSION_DENIED
+            ? 'Location permission denied — please type your address instead.'
+            : 'Could not read your location — please type your address instead.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  };
+
+  // Keep the captured pin while the customer appends a flat/door number to
+  // the selected street; drop it when they clear or rewrite the address.
+  const handleAddressChange = (next: string) => {
+    const trimmed = next.trim();
+    if (
+      selectedSuggestion === null ||
+      trimmed === '' ||
+      (!next.startsWith(selectedSuggestion.displayLabel) &&
+        !sameStreetIgnoringNumbers(next, selectedSuggestion.displayLabel))
+    ) {
+      setSelectedSuggestion(null);
+    }
+    if (trimmed === '') {
+      setGpsPin(null);
+    } else if (gpsPin !== null) {
+      // The device pin represents where the customer physically is, so it
+      // survives street-name corrections (GPS labels can lag reality when
+      // OSM names an urbanization lane). It is only dropped when the typed
+      // postcode/town clearly disagrees with the captured location.
+      const typedPostcode = next.match(FIVE_DIGIT_POSTCODE_RE)?.[1];
+      if (typedPostcode !== undefined && typedPostcode !== gpsPin.postcode) {
+        setGpsPin(null);
+      }
+    }
+    onChangeAddress(next);
   };
 
   // Celebrate reaching the zone minimum with the dynamite-fuse border:
@@ -339,6 +475,18 @@ export function CartDrawer({
     if (!isOpen || cart.length === 0 || hasSoldOutItem || address.trim() === '' || customerPhone.trim() === '' || submitting || !isSelectedTownOpen || outOfArea || pausedTownBlockMessage !== null || cartTotalEur < activeZoneMinEur) return;
     setSubmitting(true);
     setClosedNotice(false);
+    // Pin precedence: a picked/typed-matching street suggestion (street-level
+    // coords) wins; otherwise fall back to the raw device pin from GPS.
+    const pinSource =
+      selectedSuggestion !== null &&
+      Number.isFinite(selectedSuggestion.lat) &&
+      Number.isFinite(selectedSuggestion.lon)
+        ? selectedSuggestion
+        : gpsPin !== null &&
+            Number.isFinite(gpsPin.lat) &&
+            Number.isFinite(gpsPin.lon)
+          ? gpsPin
+          : null;
     const order = await onSubmitOrder({
       customerName: customerName.trim() || 'Guest Customer',
       customerPhone: customerPhone.trim() || undefined,
@@ -346,10 +494,8 @@ export function CartDrawer({
       orderRef: nextOrderRef,
       cutleryCount,
       pinUrl:
-        selectedSuggestion !== null &&
-        Number.isFinite(selectedSuggestion.lat) &&
-        Number.isFinite(selectedSuggestion.lon)
-          ? buildGoogleMapsPinUrl(selectedSuggestion.lat, selectedSuggestion.lon)
+        pinSource !== null
+          ? buildGoogleMapsPinUrl(pinSource.lat, pinSource.lon)
           : undefined,
     });
     setSubmitting(false);
@@ -367,7 +513,9 @@ export function CartDrawer({
     setSelectedPayment('bizum');
     setCopied(false);
     setSelectedSuggestion(null);
+    setGpsPin(null);
     setCutleryCount(2);
+    setGpsNotice(null);
     onChangeAddress('');
   };
 
@@ -647,24 +795,44 @@ export function CartDrawer({
                   />
                 </div>
                 <div ref={suggestBoxRef} className="relative">
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => {
-                      setSelectedSuggestion(null);
-                      onChangeAddress(e.target.value);
-                    }}
-                    aria-label="Delivery street address"
-                    aria-expanded={showSuggestions}
-                    role="combobox"
-                    aria-controls="address-suggestions"
-                    aria-autocomplete="list"
-                    placeholder="Address (e.g. Calle Real 42)"
-                    autoComplete="off"
-                    required
-                    className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                  />
-                  {showSuggestions && suggestions.length > 0 && (
+                  {/* Input row has its own positioning context so the GPS
+                      button and spinner stay pinned to the input even when
+                      notice text below grows the outer container. */}
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={address}
+                      onChange={(e) => handleAddressChange(e.target.value)}
+                      aria-label="Delivery street address"
+                      aria-expanded={showSuggestions}
+                      role="combobox"
+                      aria-controls="address-suggestions"
+                      aria-autocomplete="list"
+                      placeholder="Address (e.g. Calle Real 42)"
+                      autoComplete="off"
+                      required
+                      className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant pl-3 pr-14 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                    {searchingAddress && (
+                      <Loader2
+                        className="absolute right-11 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-on-surface-variant"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleUseGps}
+                      disabled={locatingGps}
+                      aria-label="Use my current location"
+                      title="Fill my address from my current location"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-[6px] bg-surface-container-low border border-outline-variant flex items-center justify-center text-on-surface hover:bg-surface-container transition-colors disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                    >
+                      <LocateFixed
+                        className={`w-3.5 h-3.5 ${locatingGps ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {showSuggestions && suggestions.length > 0 && (
                     <ul
                       id="address-suggestions"
                       role="listbox"
@@ -746,7 +914,32 @@ export function CartDrawer({
                           </li>
                         );
                       })}
-                    </ul>
+                      </ul>
+                    )}
+                  </div>
+                  {searchUnavailable && (
+                    <p
+                      role="status"
+                      className="mt-1.5 px-1 font-body text-[12px] leading-[16px] text-on-surface-variant"
+                    >
+                      Address search is unavailable right now — you can still type your full address with postcode.
+                    </p>
+                  )}
+                  {!searchUnavailable && noMatches && (
+                    <p
+                      role="status"
+                      className="mt-1.5 px-1 font-body text-[12px] leading-[16px] text-on-surface-variant"
+                    >
+                      No matches yet — keep typing your street name and we&apos;ll suggest it.
+                    </p>
+                  )}
+                  {gpsNotice && (
+                    <div
+                      role="status"
+                      className="mt-1.5 rounded-[8px] bg-surface-container-low border border-outline-variant px-3 py-2 font-label text-[12px] font-semibold leading-[16px] text-on-surface-variant"
+                    >
+                      {gpsNotice}
+                    </div>
                   )}
                   {outOfArea && (
                     <div
@@ -886,6 +1079,7 @@ export function CartDrawer({
                     title="Clear the delivery address"
                     onClick={() => {
                       setSelectedSuggestion(null);
+                      setGpsPin(null);
                       onChangeAddress('');
                     }}
                     className="shrink-0 rounded-full p-1 hover:bg-error/20 transition-colors"

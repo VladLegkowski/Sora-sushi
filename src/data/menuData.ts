@@ -229,7 +229,7 @@ export const DELIVERY_TOWNS = [
     label: 'Alcaidesa / San Roque Club',
     full: 'La Alcaidesa, San Roque Club',
     zone: 2,
-    postcodes: ['11313'],
+    postcodes: ['11313', '11314'],
   },
   {
     id: 'sotogrande',

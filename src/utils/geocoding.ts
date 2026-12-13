@@ -138,6 +138,45 @@ function buildDisplayLabel(
 // Trailing house number in a typed query, e.g. "Avenida del Estrecho 118".
 const TRAILING_HOUSE_NUMBER_RE = /\s+(\d{1,4}[a-zA-Z]?)\s*$/;
 
+// House number at the end of the street part when town/postcode follow,
+// e.g. "Avenida del Estrecho 118, La Línea de la Concepción, 11315" → "118".
+// A 5-digit Spanish postcode can never match: \d{1,4} cannot consume all
+// five digits and the number must sit at the end of the first segment.
+const SEGMENT_TRAILING_HOUSE_NUMBER_RE =
+  /^[^,\n]*?\s(\d{1,4}[a-zA-Z]?(?:\s*[-–/]\s*\d{1,4}[a-zA-Z]?)?)(?=\s*,|\s*$)/;
+
+/** Pulls the door number a customer typed out of the query and returns the
+ * query with that number removed (for the retry search). Handles both a
+ * bare trailing number ("Calle Real 42") and one followed by town/postcode
+ * ("Avenida del Estrecho 118, La Línea de la Concepción, 11315"). */
+function extractTypedHouseNumber(query: string): {
+  houseNumber: string;
+  stripped: string;
+} | null {
+  const trailing = query.match(TRAILING_HOUSE_NUMBER_RE);
+  if (trailing && trailing.index !== undefined) {
+    return {
+      houseNumber: trailing[1],
+      stripped: query.slice(0, trailing.index).trim(),
+    };
+  }
+  const inSegment = query.match(SEGMENT_TRAILING_HOUSE_NUMBER_RE);
+  if (inSegment && inSegment.index !== undefined) {
+    // The anchored match spans the whole first segment; the number sits at
+    // its end, so the street part is everything before it inside the match.
+    const streetPart = inSegment[0]
+      .slice(0, inSegment[0].length - inSegment[1].length)
+      .trim();
+    return {
+      houseNumber: inSegment[1],
+      stripped: `${streetPart}${query.slice(inSegment.index + inSegment[0].length)}`
+        .replace(/\s+/g, ' ')
+        .trim(),
+    };
+  }
+  return null;
+}
+
 const TOWN_SEARCH_QUALIFIERS: Record<DeliveryTownId, string> = {
   'la-linea': 'La Línea',
   gibraltar: 'Gibraltar',
@@ -146,17 +185,54 @@ const TOWN_SEARCH_QUALIFIERS: Record<DeliveryTownId, string> = {
   sotogrande: 'Sotogrande',
 };
 
-async function fetchNominatim(query: string): Promise<NominatimResult[]> {
-  const response = await fetch(`${NOMINATIM_URL}${encodeURIComponent(query)}`, {
-    headers: { 'Accept-Language': 'en,es' },
-  });
-  if (!response.ok) return [];
-  const data = (await response.json()) as NominatimResult[];
-  return Array.isArray(data) ? data : [];
-}
-
 async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Nominatim's usage policy allows ~1 request per second per client; bursts
+// get the client IP blocked (HTTP 629/429/403), which silently kills both
+// autocomplete and reverse geocoding. Every lookup therefore goes through
+// this shared queue, which spaces requests out and dedupes concurrent work.
+const MIN_REQUEST_INTERVAL_MS = 1100;
+let lastRequestAt = 0;
+let queueTail: Promise<unknown> = Promise.resolve();
+
+function throttledFetch(url: string): Promise<Response> {
+  const task = queueTail.then(async () => {
+    const wait = lastRequestAt + MIN_REQUEST_INTERVAL_MS - Date.now();
+    if (wait > 0) await sleep(wait);
+    lastRequestAt = Date.now();
+    return fetch(url, { headers: { 'Accept-Language': 'en,es' } });
+  });
+  // Keep the queue alive regardless of individual failures.
+  queueTail = task.catch(() => undefined);
+  return task;
+}
+
+// Small LRU-ish caches so repeated queries (common while a customer edits a
+// door number) never re-hit the API. Failures are never cached, so a blocked
+// window only costs latency, not a stuck empty dropdown.
+const MAX_CACHE_ENTRIES = 120;
+const searchCache = new Map<string, AddressSuggestion[]>();
+const reverseCache = new Map<string, AddressSuggestion | null>();
+
+function cacheSet<K, V>(cache: Map<K, V>, key: K, value: V): void {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    cache.delete(cache.keys().next().value as K);
+  }
+  cache.set(key, value);
+}
+
+async function fetchNominatim(query: string): Promise<NominatimResult[]> {
+  const response = await throttledFetch(
+    `${NOMINATIM_URL}${encodeURIComponent(query)}`
+  );
+  if (!response.ok) {
+    // Thrown so callers never cache a throttled/failed response as empty.
+    throw new Error(`Nominatim responded ${response.status}`);
+  }
+  const data = (await response.json()) as NominatimResult[];
+  return Array.isArray(data) ? data : [];
 }
 
 // De-duplicate by place_id and by identical display label so different OSM
@@ -174,80 +250,138 @@ function mergeRaw(primary: NominatimResult[], extra: NominatimResult[]): Nominat
   ];
 }
 
+function toSuggestion(
+  result: NominatimResult,
+  typedHouseNumber?: string
+): AddressSuggestion | null {
+  const lat = Number.parseFloat(result.lat ?? '');
+  const lon = Number.parseFloat(result.lon ?? '');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const rawAddress = result.address ?? {};
+  // Only the country code is reliable here — display_name strings in
+  // Cádiz contain "Campo de Gibraltar", which must NOT read as Gibraltar.
+  const isGibraltar = rawAddress.country_code === 'gi';
+  const postcode = isGibraltar
+    ? 'GX11 1AA'
+    : (rawAddress.postcode ?? '').toString().trim();
+  const displayLabel = buildDisplayLabel(
+    rawAddress,
+    result.display_name ?? '',
+    typedHouseNumber
+  );
+  const townId = postcodeToTown(postcode) ?? detectTownFromAddress(displayLabel);
+  return {
+    displayLabel,
+    postcode,
+    townId,
+    isAllowed: isAllowedPostcode(postcode) || townId === 'gibraltar',
+    lat,
+    lon,
+  };
+}
+
+async function computeSearchSuggestions(query: string): Promise<AddressSuggestion[]> {
+  // A failure on the primary lookup is rethrown so callers can tell
+  // "no matches" apart from "address service unreachable" (throttling).
+  const primary = await fetchNominatim(query);
+  let raw = primary;
+  const typedHouse = extractTypedHouseNumber(query);
+  const stripped = typedHouse?.stripped ?? '';
+  const hasAllowedIn = (results: NominatimResult[]) =>
+    results.some((r) => {
+      const pc = (r.address?.postcode ?? '').toString().trim();
+      return isAllowedPostcode(pc) || r.address?.country_code === 'gi';
+    });
+
+  // Free-text + house number often matches only the wrong-town twin street
+  // (e.g. "Avenida del Estrecho 118" hits Algeciras, not La Línea). Retry
+  // with the number stripped and merge both result sets. The shared request
+  // queue spaces the follow-up out, so no extra sleep is needed here.
+  if (raw.length < 3 && typedHouse && stripped.length >= 3) {
+    try {
+      raw = mergeRaw(raw, await fetchNominatim(stripped));
+    } catch {
+      // Swallow: the primary result set is still usable.
+    }
+  }
+  // Nominatim usually needs the town name to surface streets in other
+  // towns of the same comarca — retry with one appended if nothing
+  // deliverable was found yet. Defaults to La Línea (Zone 1).
+  if (!hasAllowedIn(raw)) {
+    const base = stripped.length >= 3 ? stripped : query;
+    const qualifier =
+      TOWN_SEARCH_QUALIFIERS[detectTownFromAddress(query) ?? 'la-linea'];
+    if (!base.toLowerCase().includes(qualifier.toLowerCase())) {
+      try {
+        raw = mergeRaw(raw, await fetchNominatim(`${base} ${qualifier}`));
+      } catch {
+        // Swallow: first result sets are still usable.
+      }
+    }
+  }
+  const typedHouseNumber = typedHouse?.houseNumber;
+  const suggestions: AddressSuggestion[] = [];
+  // Building polygons and their entrance nodes both match a house-number
+  // query and produce identical labels — dedupe so the same street/number
+  // only appears once in the dropdown.
+  const seenLabels = new Set<string>();
+  for (const result of raw) {
+    const suggestion = toSuggestion(result, typedHouseNumber);
+    if (suggestion === null) continue;
+    const normalized = suggestion.displayLabel
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (seenLabels.has(normalized)) continue;
+    seenLabels.add(normalized);
+    suggestions.push(suggestion);
+  }
+  // Out-of-area results are returned too (rendered disabled in the
+  // dropdown) so customers see their street exists but isn't deliverable.
+  return suggestions;
+}
+
+/** Searches local streets, or rejects when the address service is
+ * unreachable/throttled (callers can then show a "search unavailable"
+ * state instead of an empty list). Cached results never re-hit the API. */
 export async function searchLocalAddresses(
   query: string
 ): Promise<AddressSuggestion[]> {
   const trimmed = query.trim();
   if (trimmed.length < 3) return [];
-  try {
-    let raw = await fetchNominatim(trimmed);
-    const houseMatch = trimmed.match(TRAILING_HOUSE_NUMBER_RE);
-    const stripped = houseMatch
-      ? trimmed.replace(TRAILING_HOUSE_NUMBER_RE, '')
-      : '';
-    const hasAllowedIn = (results: NominatimResult[]) =>
-      results.some((r) => {
-        const pc = (r.address?.postcode ?? '').toString().trim();
-        return isAllowedPostcode(pc) || r.address?.country_code === 'gi';
-      });
+  const cached = searchCache.get(trimmed);
+  if (cached !== undefined) return cached;
+  const suggestions = await computeSearchSuggestions(trimmed);
+  cacheSet(searchCache, trimmed, suggestions);
+  return suggestions;
+}
 
-    // Free-text + house number often matches only the wrong-town twin street
-    // (e.g. "Avenida del Estrecho 118" hits Algeciras, not La Línea). Retry
-    // with the number stripped and merge both result sets.
-    if (raw.length < 3 && houseMatch && stripped.length >= 3) {
-      await sleep(300);
-      raw = mergeRaw(raw, await fetchNominatim(stripped));
-    }
-    // Nominatim usually needs the town name to surface streets in other
-    // towns of the same comarca — retry with one appended if nothing
-    // deliverable was found yet. Defaults to La Línea (Zone 1).
-    if (!hasAllowedIn(raw)) {
-      const base = stripped.length >= 3 ? stripped : trimmed;
-      const qualifier =
-        TOWN_SEARCH_QUALIFIERS[detectTownFromAddress(trimmed) ?? 'la-linea'];
-      if (!base.toLowerCase().includes(qualifier.toLowerCase())) {
-        await sleep(300);
-        try {
-          raw = mergeRaw(raw, await fetchNominatim(`${base} ${qualifier}`));
-        } catch {
-          // Swallow: first two result sets are still usable.
-        }
-      }
-    }
-    const typedHouseNumber = houseMatch?.[1];
-    const suggestions: AddressSuggestion[] = [];
-    for (const result of raw) {
-      const lat = Number.parseFloat(result.lat ?? '');
-      const lon = Number.parseFloat(result.lon ?? '');
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const rawAddress = result.address ?? {};
-      // Only the country code is reliable here — display_name strings in
-      // Cádiz contain "Campo de Gibraltar", which must NOT read as Gibraltar.
-      const isGibraltar = rawAddress.country_code === 'gi';
-      const postcode = isGibraltar
-        ? 'GX11 1AA'
-        : (rawAddress.postcode ?? '').toString().trim();
-      const displayLabel = buildDisplayLabel(
-        rawAddress,
-        result.display_name ?? '',
-        typedHouseNumber
-      );
-      const townId = postcodeToTown(postcode) ?? detectTownFromAddress(displayLabel);
-      suggestions.push({
-        displayLabel,
-        postcode,
-        townId,
-        isAllowed: isAllowedPostcode(postcode) || townId === 'gibraltar',
-        lat,
-        lon,
-      });
-    }
-    // Out-of-area results are returned too (rendered disabled in the
-    // dropdown) so customers see their street exists but isn't deliverable.
-    return suggestions;
+const REVERSE_NOMINATIM_URL =
+  'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1';
+
+/** Resolves GPS coordinates back to a street + postcode + exact pin, so the
+ * customer can tap "Use GPS" instead of typing their address. Returns null
+ * when the lookup fails — callers fall back to manual typing. */
+export async function reverseGeocodeCoords(
+  lat: number,
+  lon: number
+): Promise<AddressSuggestion | null> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const key = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+  const cached = reverseCache.get(key);
+  if (cached !== undefined) return cached;
+  try {
+    const response = await throttledFetch(
+      `${REVERSE_NOMINATIM_URL}&lat=${lat}&lon=${lon}`
+    );
+    if (!response.ok) return null;
+    const result = (await response.json()) as NominatimResult;
+    const suggestion = toSuggestion(result);
+    cacheSet(reverseCache, key, suggestion);
+    return suggestion;
   } catch {
-    // Network/offline: never block typing — just no suggestions.
-    return [];
+    // Network/throttled: no suggestion, never block the customer.
+    return null;
   }
 }
 
