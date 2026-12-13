@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  Ban,
   Banknote,
   Check,
   Copy,
+  MapPin,
   Minus,
+  PauseCircle,
   Plus,
   ShoppingBag,
   Smartphone,
@@ -21,6 +24,15 @@ import {
   PaymentMethodId,
 } from '../types';
 import { detectTownFromAddress } from '../store/useStoreState';
+import {
+  ALLOWED_POSTCODES,
+  AddressSuggestion,
+  buildGoogleMapsPinUrl,
+  extractAddressAndPin,
+  isPostcodePaused,
+  postcodeToTown,
+  searchLocalAddresses,
+} from '../utils/geocoding';
 
 interface CartDrawerProps {
   open: boolean;
@@ -45,7 +57,25 @@ interface CartDrawerProps {
     customerPhone?: string;
     paymentMethod: PaymentMethodId;
     orderRef: string;
+    cutleryCount: number;
+    pinUrl?: string;
   }) => Promise<Order | null>;
+}
+
+// Derived from ALLOWED_POSTCODES (which derives from DELIVERY_TOWNS) so the
+// message can never drift from the actual delivery area.
+const OUT_OF_AREA_MESSAGE = `Sorry, we only deliver to postcodes ${ALLOWED_POSTCODES.filter(
+  (pc) => pc !== 'GX11 1AA'
+).join(', ')} & Gibraltar.`;
+
+const ALLOWED_POSTCODE_SET = new Set<string>(ALLOWED_POSTCODES);
+// Any 5-digit Spanish postcode typed into the address is checked against the
+// allowed set — so Algeciras 11407 warns just like a bad 113xx.
+const FIVE_DIGIT_POSTCODE_RE = /\b(\d{5})\b/;
+const GIBRALTAR_POSTCODE_RE = /gx\s*11\s*1\s*aa/i;
+
+function townLabel(townId: DeliveryTownId): string {
+  return DELIVERY_TOWNS.find((t) => t.id === townId)?.label ?? townId;
 }
 
 const PAYMENT_ICON_MAP: Record<PaymentMethodId, typeof Smartphone> = {
@@ -84,6 +114,17 @@ export function CartDrawer({
   const [closedNotice, setClosedNotice] = useState(false);
   const [soldOutNotice, setSoldOutNotice] = useState<string | null>(null);
   const soldOutTimerRef = useRef<number | null>(null);
+  // Nominatim address autocomplete state.
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<AddressSuggestion | null>(null);
+  const debounceRef = useRef<number | null>(null);
+  const suggestBoxRef = useRef<HTMLDivElement | null>(null);
+  // Free chopsticks & cutlery sets ("how many people?"), clamped 0–12.
+  const [cutleryCount, setCutleryCount] = useState(2);
+  const clampCutlery = (next: number) => Math.max(0, Math.min(12, next));
+  const adjustCutlery = (delta: number) =>
+    setCutleryCount((prev) => clampCutlery(prev + delta));
 
   useEffect(() => {
     if (!open) return;
@@ -126,6 +167,92 @@ export function CartDrawer({
     if (open) setClosedNotice(false);
   }, [open]);
 
+  // Close the suggestions dropdown on outside clicks / Escape.
+  useEffect(() => {
+    if (!open) return;
+    const handlePointer = (e: MouseEvent) => {
+      if (suggestBoxRef.current && !suggestBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointer);
+    return () => window.removeEventListener('mousedown', handlePointer);
+  }, [open]);
+
+  // Debounced Nominatim search: fire 400ms after typing pauses (min 3 chars).
+  // Skipped when the current text IS the selected suggestion's label, so
+  // picking a suggestion doesn't immediately re-search and re-open the list.
+  useEffect(() => {
+    if (!open) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    const trimmed = address.trim();
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    if (
+      trimmed.length < 3 ||
+      (selectedSuggestion !== null && trimmed === selectedSuggestion.displayLabel)
+    ) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    debounceRef.current = window.setTimeout(() => {
+      void searchLocalAddresses(trimmed).then((results) => {
+        setSuggestions(results);
+        setShowSuggestions(results.length > 0);
+      });
+    }, 400);
+    return () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    };
+  }, [open, address, selectedSuggestion]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  const handleSelectSuggestion = (suggestion: AddressSuggestion) => {
+    // Defensive: paused / out-of-area rows render disabled and can't be
+    // picked, but never let one through if it somehow fires.
+    if (!suggestion.isAllowed) return;
+    if (suggestion.townId !== null && pausedTowns.includes(suggestion.townId)) return;
+    setSelectedSuggestion(suggestion);
+    onChangeAddress(suggestion.displayLabel);
+    setSuggestions([]);
+    setShowSuggestions(false);
+  };
+
+  // Celebrate reaching the zone minimum with the dynamite-fuse border:
+  // 5x quicker — two fast laps (0.16s each), then the fuse is removed
+  // entirely and the card snaps back to the plain border with no delay.
+  // Computed from props here so the hook stays above the early return.
+  // Fires once per threshold crossing, and only while the drawer is open —
+  // reaching the minimum with the drawer closed must not burn the flash
+  // invisibly.
+  const [fuseActive, setFuseActive] = useState(false);
+  const fuseFiredRef = useRef(false);
+  const fuseMinReached =
+    cartTotalEur > 0 &&
+    cartTotalEur >= activeZoneMinEur &&
+    !pausedTowns.includes(detectTownFromAddress(address) ?? 'la-linea');
+  useEffect(() => {
+    if (!open) return;
+    if (!fuseMinReached) {
+      fuseFiredRef.current = false;
+      setFuseActive(false);
+      return;
+    }
+    if (fuseFiredRef.current) return;
+    fuseFiredRef.current = true;
+    setFuseActive(true);
+    const timer = window.setTimeout(() => setFuseActive(false), 320);
+    return () => window.clearTimeout(timer);
+  }, [open, fuseMinReached]);
+
   if (!open) return null;
 
   const pct = activeZoneMinEur > 0 ? Math.min(100, Math.round((cartTotalEur / activeZoneMinEur) * 100)) : 100;
@@ -141,6 +268,64 @@ export function CartDrawer({
     DELIVERY_TOWNS.find((t) => t.id === detectedTown)?.label ?? 'La Línea';
   const isSelectedTownOpen = !pausedTowns.includes(detectedTown);
 
+  // Out-of-area guard: a selected out-of-area suggestion, or a manually typed
+  // 5-digit postcode outside the allowed set (Gibraltar is always allowed).
+  const typedPostcodeMatch = address.match(FIVE_DIGIT_POSTCODE_RE);
+  const typedIsGibraltar = GIBRALTAR_POSTCODE_RE.test(address);
+  const typedDisallowedPostcode =
+    typedPostcodeMatch !== null &&
+    !typedIsGibraltar &&
+    !ALLOWED_POSTCODE_SET.has(typedPostcodeMatch[1]);
+  const outOfArea =
+    (selectedSuggestion !== null && !selectedSuggestion.isAllowed) ||
+    typedDisallowedPostcode;
+
+  // Paused-town guard via postcode: detectTownFromAddress resolves a typed
+  // postcode (e.g. "Calle Real 42, 11313") to its town, and a selected
+  // suggestion carries its townId — either way a paused town blocks checkout.
+  const typedPostcode =
+    typedPostcodeMatch?.[1] ??
+    (typedIsGibraltar ? 'GX11 1AA' : null);
+  const typedPausedPostcode =
+    typedPostcode !== null && isPostcodePaused(typedPostcode, pausedTowns)
+      ? typedPostcode
+      : null;
+  const selectedPausedPostcode =
+    selectedSuggestion !== null &&
+    selectedSuggestion.townId !== null &&
+    pausedTowns.includes(selectedSuggestion.townId)
+      ? selectedSuggestion.postcode
+      : null;
+  const pausedTownPostcode = typedPausedPostcode ?? selectedPausedPostcode;
+  const pausedTownBlockMessage =
+    pausedTownPostcode !== null
+      ? `Busy night in the kitchen — deliveries to ${townLabel(
+          postcodeToTown(pausedTownPostcode) ?? detectedTown
+        )} (${pausedTownPostcode}) are paused tonight.`
+      : null;
+  // The paused notice renders exactly once (above the confirm button):
+  // postcode-specific when a paused postcode is involved, otherwise the
+  // generic keyword-detected message.
+  const pausedAlertMessage =
+    pausedTownBlockMessage ??
+    (!isSelectedTownOpen
+      ? `Busy night in the kitchen — deliveries to ${detectedTownLabel} are paused tonight.`
+      : null);
+
+  // Why is "Confirm Order" disabled? Shown as a hint line in the footer.
+  // Reasons already surfaced elsewhere (kitchen closed, sold-out, out-of-area,
+  // paused alert) return null so we never say the same thing twice.
+  const confirmDisabledReason = (() => {
+    if (!isOpen || hasSoldOutItem || outOfArea || pausedAlertMessage !== null) return null;
+    if (cart.length === 0) return 'Your batch is empty — add something tasty from tonight\'s menu first.';
+    if (address.trim() === '') return 'Enter your delivery address to continue.';
+    if (customerPhone.trim() === '') return 'Add your mobile / WhatsApp number so we can reach you.';
+    if (cartTotalEur < activeZoneMinEur) {
+      return `Add €${(activeZoneMinEur - cartTotalEur).toFixed(2)} more to reach the Zone ${detectedZone} minimum (€${activeZoneMinEur.toFixed(2)}).`;
+    }
+    return null;
+  })();
+
   const handleCopy = () => {
     if (!selectedPaymentMeta.handle) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -151,7 +336,7 @@ export function CartDrawer({
   };
 
   const handleConfirm = async () => {
-    if (!isOpen || cart.length === 0 || hasSoldOutItem || address.trim() === '' || customerPhone.trim() === '' || submitting || !isSelectedTownOpen) return;
+    if (!isOpen || cart.length === 0 || hasSoldOutItem || address.trim() === '' || customerPhone.trim() === '' || submitting || !isSelectedTownOpen || outOfArea || pausedTownBlockMessage !== null || cartTotalEur < activeZoneMinEur) return;
     setSubmitting(true);
     setClosedNotice(false);
     const order = await onSubmitOrder({
@@ -159,6 +344,13 @@ export function CartDrawer({
       customerPhone: customerPhone.trim() || undefined,
       paymentMethod: selectedPayment,
       orderRef: nextOrderRef,
+      cutleryCount,
+      pinUrl:
+        selectedSuggestion !== null &&
+        Number.isFinite(selectedSuggestion.lat) &&
+        Number.isFinite(selectedSuggestion.lon)
+          ? buildGoogleMapsPinUrl(selectedSuggestion.lat, selectedSuggestion.lon)
+          : undefined,
     });
     setSubmitting(false);
     if (!order) {
@@ -174,6 +366,8 @@ export function CartDrawer({
     setCustomerPhone('');
     setSelectedPayment('bizum');
     setCopied(false);
+    setSelectedSuggestion(null);
+    setCutleryCount(2);
     onChangeAddress('');
   };
 
@@ -237,12 +431,23 @@ export function CartDrawer({
                   <span className="text-on-surface-variant">Customer</span>
                   <span className="font-semibold text-on-surface">{confirmedOrder.customerName}</span>
                 </div>
-                <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-on-surface-variant">Delivery Address</span>
+                <div className="flex items-center justify-between gap-2 text-[13px]">
+                  <span className="text-on-surface-variant shrink-0">Delivery Address</span>
                   <span className="font-medium text-on-surface text-right max-w-[210px] truncate">
-                    {confirmedOrder.address}
+                    {extractAddressAndPin(confirmedOrder.address).address}
                   </span>
                 </div>
+                {extractAddressAndPin(confirmedOrder.address).pinUrl && (
+                  <a
+                    href={extractAddressAndPin(confirmedOrder.address).pinUrl!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 self-end font-label text-[12px] font-semibold text-primary hover:underline"
+                  >
+                    <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                    Open Map Pin
+                  </a>
+                )}
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="text-on-surface-variant">Zone</span>
                   <span className="font-mono text-on-surface">Zone {confirmedOrder.zone}</span>
@@ -275,8 +480,10 @@ export function CartDrawer({
             <main className="flex-1 p-4 flex flex-col gap-5">
               {/* Zone Minimum Progress Bar */}
               <section
-                className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-2"
                 aria-label="Minimum order progress"
+                className={`p-3.5 rounded-xl bg-surface-container-lowest flex flex-col gap-2 ${
+                  fuseActive ? 'fuse-border-card' : 'border border-outline-variant'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-[12px] font-semibold text-on-surface">
@@ -300,15 +507,6 @@ export function CartDrawer({
                       : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (€${activeZoneMinEur.toFixed(2)} / £${zone2MinGbp} min)`}{' '}
                   · {address.trim() || 'Enter your address below'}
                 </p>
-                {!isSelectedTownOpen && (
-                  <div
-                    role="alert"
-                    className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2 font-label text-[12px] font-semibold leading-[16px]"
-                  >
-                    Busy night in the kitchen — deliveries to {detectedTownLabel} are paused
-                    tonight.
-                  </div>
-                )}
               </section>
 
               {/* Cart Items */}
@@ -372,10 +570,48 @@ export function CartDrawer({
                         </div>
                       </div>
                     ))}
+
+                    {/* Free cutlery stepper — final row inside the batch card */}
+                    <div className="p-3.5 flex items-center justify-between gap-3">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <p className="font-title text-[14px] font-semibold text-on-surface">
+                          Chopsticks, Soy &amp; Wasabi
+                        </p>
+                        <p className="font-body text-[12px] text-on-surface-variant">
+                          {cutleryCount === 0
+                            ? 'No cutlery needed'
+                            : `Free · For ${cutleryCount} ${cutleryCount === 1 ? 'person' : 'people'}`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => adjustCutlery(-1)}
+                          disabled={cutleryCount === 0}
+                          aria-label="Remove one cutlery set"
+                          className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <span className="font-mono text-[14px] font-medium tabular-nums min-w-[18px] text-center">
+                          {cutleryCount}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => adjustCutlery(1)}
+                          disabled={cutleryCount === 12}
+                          aria-label="Add one cutlery set"
+                          className="w-7 h-7 rounded border border-outline-variant bg-surface-container-low flex items-center justify-center text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-1 px-1">
+                  <div className="flex items-center justify-between pt-1 px-1">
                   <span className="font-body text-[14px] text-on-surface-variant">
                     Batch Subtotal
                   </span>
@@ -405,20 +641,122 @@ export function CartDrawer({
                     autoComplete="tel"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Mobile / WhatsApp (e.g. +34 600 123 456)"
+                    placeholder="WhatsApp (e.g. 600 123 456)"
                     aria-label="Mobile phone number"
                     className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
                 </div>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => onChangeAddress(e.target.value)}
-                  aria-label="Delivery street address"
-                  placeholder="Address (e.g. Calle Real 42)"
-                  required
-                  className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                />
+                <div ref={suggestBoxRef} className="relative">
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => {
+                      setSelectedSuggestion(null);
+                      onChangeAddress(e.target.value);
+                    }}
+                    aria-label="Delivery street address"
+                    aria-expanded={showSuggestions}
+                    role="combobox"
+                    aria-controls="address-suggestions"
+                    aria-autocomplete="list"
+                    placeholder="Address (e.g. Calle Real 42)"
+                    autoComplete="off"
+                    required
+                    className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                  {showSuggestions && suggestions.length > 0 && (
+                    <ul
+                      id="address-suggestions"
+                      role="listbox"
+                      aria-label="Address suggestions"
+                      className="absolute z-30 left-0 right-0 top-full mt-1 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg overflow-hidden max-h-64 overflow-y-auto"
+                    >
+                      {suggestions.map((suggestion, idx) => {
+                        const isPausedTown =
+                          suggestion.townId !== null &&
+                          pausedTowns.includes(suggestion.townId);
+                        // Paused towns are not selectable — same treatment as
+                        // out-of-area rows.
+                        const selectable = suggestion.isAllowed && !isPausedTown;
+                        return (
+                          <li key={`${suggestion.lat}-${suggestion.lon}-${idx}`}>
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={false}
+                              aria-disabled={!selectable}
+                              disabled={!selectable}
+                              title={
+                                selectable
+                                  ? undefined
+                                  : isPausedTown
+                                    ? `Deliveries to ${townLabel(suggestion.townId!)} are paused tonight.`
+                                    : `We don't deliver to ${
+                                        suggestion.postcode || 'this area'
+                                      } — we only cover postcodes ${ALLOWED_POSTCODES.join(', ')}.`
+                              }
+                              onClick={() => handleSelectSuggestion(suggestion)}
+                              className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left border-b border-outline-variant last:border-b-0 transition-colors ${
+                                selectable
+                                  ? 'hover:bg-surface-container'
+                                  : 'opacity-55 cursor-not-allowed'
+                              }`}
+                            >
+                              <span className="font-body text-[13px] text-on-surface min-w-0 truncate">
+                                {suggestion.displayLabel}
+                              </span>
+                              <span className="shrink-0 flex items-center gap-1.5">
+                                {suggestion.townId !== null && (
+                                  <span
+                                    className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-[10px] font-semibold"
+                                    title={`Delivery town: ${townLabel(suggestion.townId)}`}
+                                  >
+                                    {townLabel(suggestion.townId)}
+                                  </span>
+                                )}
+                                {!selectable && (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-[10px] font-semibold"
+                                    title={`We don't deliver to ${
+                                      suggestion.postcode || 'this area'
+                                    } — we only cover postcodes ${ALLOWED_POSTCODES.join(', ')}.`}
+                                  >
+                                    <Ban className="w-3 h-3" aria-hidden="true" />
+                                    Not delivering
+                                  </span>
+                                )}
+                                {isPausedTown && (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-[10px] font-semibold"
+                                    title={`Deliveries to ${townLabel(
+                                      suggestion.townId!
+                                    )} are paused tonight.`}
+                                  >
+                                    <PauseCircle className="w-3 h-3" aria-hidden="true" />
+                                    Paused tonight
+                                  </span>
+                                )}
+                                {suggestion.postcode && (
+                                  <span className="px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[11px] font-medium text-on-surface-variant tabular-nums">
+                                    {suggestion.postcode}
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {outOfArea && (
+                    <div
+                      role="alert"
+                      className="mt-1.5 rounded-[8px] bg-error-container text-on-error-container px-3 py-2 font-label text-[12px] font-semibold leading-[16px]"
+                    >
+                      {OUT_OF_AREA_MESSAGE}
+                    </div>
+                  )}
+                </div>
               </section>
 
               {/* Manual Peer-to-Peer Payment Selector */}
@@ -537,17 +875,30 @@ export function CartDrawer({
                   <span>Sold out just now — removed from your order: {soldOutNotice}</span>
                 </div>
               )}
-              {!isSelectedTownOpen && (
+              {pausedAlertMessage !== null && (
                 <div
                   role="alert"
                   className="rounded-[8px] bg-error-container text-on-error-container px-3 py-2.5 flex items-center gap-2 font-label text-[12px] font-semibold"
                 >
-                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Busy night in the kitchen — deliveries to {detectedTownLabel} are paused
-                    tonight.
-                  </span>
+                  <button
+                    type="button"
+                    aria-label="Clear delivery address"
+                    title="Clear the delivery address"
+                    onClick={() => {
+                      setSelectedSuggestion(null);
+                      onChangeAddress('');
+                    }}
+                    className="shrink-0 rounded-full p-1 hover:bg-error/20 transition-colors"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <span className="min-w-0 flex-1">{pausedAlertMessage}</span>
                 </div>
+              )}
+              {confirmDisabledReason !== null && (
+                <p className="font-body text-[12px] leading-[16px] text-on-surface-variant px-1">
+                  {confirmDisabledReason}
+                </p>
               )}
               <button
                 type="button"
@@ -556,6 +907,9 @@ export function CartDrawer({
                   cart.length === 0 ||
                   hasSoldOutItem ||
                   !isSelectedTownOpen ||
+                  outOfArea ||
+                  pausedTownBlockMessage !== null ||
+                  cartTotalEur < activeZoneMinEur ||
                   address.trim() === '' ||
                   customerPhone.trim() === '' ||
                   submitting
@@ -566,6 +920,9 @@ export function CartDrawer({
                   cart.length === 0 ||
                   hasSoldOutItem ||
                   !isSelectedTownOpen ||
+                  outOfArea ||
+                  pausedTownBlockMessage !== null ||
+                  cartTotalEur < activeZoneMinEur ||
                   address.trim() === '' ||
                   customerPhone.trim() === '' ||
                   submitting
@@ -577,13 +934,17 @@ export function CartDrawer({
                 <span>
                   {!isOpen
                     ? 'Kitchen Paused — Back Tomorrow'
-                    : !isSelectedTownOpen
-                      ? `${detectedTownLabel} Paused Tonight`
-                      : hasSoldOutItem
-                        ? 'Sold Out Item in Batch'
-                        : submitting
-                          ? 'Sending Order…'
-                          : 'Confirm Order & Notify Kitchen'}
+                    : outOfArea
+                      ? 'Outside Delivery Area'
+                      : pausedTownBlockMessage !== null
+                        ? `${townLabel(postcodeToTown(pausedTownPostcode!) ?? detectedTown)} Paused Tonight`
+                        : !isSelectedTownOpen
+                          ? `${detectedTownLabel} Paused Tonight`
+                          : hasSoldOutItem
+                            ? 'Sold Out Item in Batch'
+                            : submitting
+                              ? 'Sending Order…'
+                              : 'Confirm Order & Notify Kitchen'}
                 </span>
               </button>
             </footer>

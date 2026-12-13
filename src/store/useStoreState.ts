@@ -168,24 +168,10 @@ function sanitizeOrders(value: unknown): Order[] {
   });
 }
 
-// Town-level detection for granular pausing. Returns null when the customer
-// has not typed a specific town keyword yet — callers default to Zone 1.
-export function detectTownFromAddress(address: string): DeliveryTownId | null {
-  const lower = address.toLowerCase();
-  if (lower.includes('sotogrande')) return 'sotogrande';
-  if (lower.includes('alcaidesa') || lower.includes('san roque club')) return 'alcaidesa';
-  if (lower.includes('san roque') || lower.includes('campamento')) return 'san-roque';
-  if (
-    lower.includes('gibraltar') ||
-    lower.includes('main st') ||
-    lower.includes('europa') ||
-    lower.includes('ocean village')
-  ) {
-    return 'gibraltar';
-  }
-  if (lower.includes('la linea') || lower.includes('la línea')) return 'la-linea';
-  return null;
-}
+// Town-level detection lives in utils/geocoding.ts (derived from
+// DELIVERY_TOWNS) and is re-exported here for existing importers.
+import { detectTownFromAddress } from '../utils/geocoding';
+export { detectTownFromAddress };
 
 export function townZone(town: DeliveryTownId | null): DeliveryZoneId {
   if (!town) return 1;
@@ -582,17 +568,30 @@ export function useStoreState() {
       customerPhone?: string;
       paymentMethod: PaymentMethodId;
       orderRef: string;
+      cutleryCount: number;
+      pinUrl?: string;
     }): Promise<Order | null> => {
       const zone = detectedZone;
       const totalEur = cart.reduce((sum, item) => sum + item.priceEur * item.qty, 0);
       const totalGbp = cart.reduce((sum, item) => sum + item.priceGbp * item.qty, 0);
-      const itemsSummary = cart.map((item) => `${item.qty}x ${item.name}`).join(', ');
+      const cutleryNote =
+        payload.cutleryCount === 0
+          ? 'No cutlery'
+          : `Cutlery for ${Math.max(0, Math.min(12, payload.cutleryCount))}`;
+      const itemsSummary = `${cart
+        .map((item) => `${item.qty}x ${item.name}`)
+        .join(', ')} · ${cutleryNote}`;
+      // Pin URL rides inside the address string (no DB migration needed):
+      // `${address} · https://maps.google.com/?q=...` — AdminPanel splits it.
+      const storedAddress = payload.pinUrl
+        ? `${address.trim()} · ${payload.pinUrl}`
+        : address.trim();
 
       const buildOrder = (id: string): Order => ({
         id,
         customerName: payload.customerName.trim() || 'Guest Customer',
         customerPhone: payload.customerPhone?.trim() || undefined,
-        address: address.trim(),
+        address: storedAddress,
         zone,
         paymentMethod: payload.paymentMethod,
         itemsSummary,

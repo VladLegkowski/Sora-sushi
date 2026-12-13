@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DELIVERY_TOWNS } from '../data/menuData';
 import { DeliveryTownId, DeliveryZoneId } from '../types';
 import { detectTownFromAddress } from '../store/useStoreState';
@@ -52,6 +52,41 @@ const TOWN_MAP_COORDS: Record<
   },
 };
 
+function townLabel(townId: DeliveryTownId): string {
+  return DELIVERY_TOWNS.find((t) => t.id === townId)?.label ?? townId;
+}
+
+function townPostcodes(townId: DeliveryTownId): readonly string[] {
+  return DELIVERY_TOWNS.find((t) => t.id === townId)?.postcodes ?? [];
+}
+
+// Paused-town map marker: error-tinted backing circle with a crisp red ✕.
+function TownCross({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r="6" fill="#FFDAD6" stroke="#BA1A1A" strokeWidth="1.2" />
+      <line
+        x1={cx - 3}
+        y1={cy - 3}
+        x2={cx + 3}
+        y2={cy + 3}
+        stroke="#BA1A1A"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <line
+        x1={cx + 3}
+        y1={cy - 3}
+        x2={cx - 3}
+        y2={cy + 3}
+        stroke="#BA1A1A"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
 export function DeliveryZoneMapCard({
   zoneSource,
   onSelectZone,
@@ -62,6 +97,18 @@ export function DeliveryZoneMapCard({
   pausedTowns,
 }: DeliveryZoneMapCardProps) {
   const [tooltipTown, setTooltipTown] = useState<DeliveryTownId | null>(null);
+  // Town marker hovered/tapped on the SVG map — drives the postcode badge.
+  const [hoveredMapTown, setHoveredMapTown] = useState<DeliveryTownId | null>(null);
+  // Paused-town pill tooltip appears after a 500ms hover delay (tap shows it
+  // instantly); the timer is cancelled when the pointer/focus leaves.
+  const tooltipDelayRef = useRef<number | null>(null);
+  const clearTooltipTimer = () => {
+    if (tooltipDelayRef.current !== null) {
+      window.clearTimeout(tooltipDelayRef.current);
+      tooltipDelayRef.current = null;
+    }
+  };
+  useEffect(() => clearTooltipTimer, []);
   const lower = zoneSource.toLowerCase();
   const pinCoords =
     detectedZone === 2
@@ -108,6 +155,7 @@ export function DeliveryZoneMapCard({
                 key={town.id}
                 type="button"
                 onClick={() => {
+                  clearTooltipTimer();
                   if (isTownPaused) {
                     // Tap / click: show (or keep) the paused explanation bubble.
                     setTooltipTown(town.id);
@@ -117,15 +165,29 @@ export function DeliveryZoneMapCard({
                   onSelectZone(isSelected ? null : town.full);
                 }}
                 onMouseEnter={() => {
-                  if (isTownPaused) setTooltipTown(town.id);
+                  if (isTownPaused) {
+                    clearTooltipTimer();
+                    tooltipDelayRef.current = window.setTimeout(
+                      () => setTooltipTown(town.id),
+                      500
+                    );
+                  }
                 }}
                 onMouseLeave={() => {
+                  clearTooltipTimer();
                   if (tooltipTown === town.id) setTooltipTown(null);
                 }}
                 onFocus={() => {
-                  if (isTownPaused) setTooltipTown(town.id);
+                  if (isTownPaused) {
+                    clearTooltipTimer();
+                    tooltipDelayRef.current = window.setTimeout(
+                      () => setTooltipTown(town.id),
+                      500
+                    );
+                  }
                 }}
                 onBlur={() => {
+                  clearTooltipTimer();
                   if (tooltipTown === town.id) setTooltipTown(null);
                 }}
                 aria-pressed={isSelected}
@@ -162,12 +224,43 @@ export function DeliveryZoneMapCard({
       </div>
 
       {/* Custom Embedded Map Centered on Campo de Gibraltar (Gibraltar to Sotogrande) */}
-      <div className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low h-48 md:h-52">
+      <div className="relative rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low h-48 md:h-52">
+        {/* Floating postcode badge for the hovered/tapped map marker, positioned
+            above the marker as a percentage of the 360×220 viewBox so text
+            never clips at the SVG edges. */}
+        {hoveredMapTown !== null && (() => {
+          const coords = TOWN_MAP_COORDS[hoveredMapTown];
+          const pctX = (coords.dot.cx / 360) * 100;
+          // Long labels wrap instead of stretching; markers near the card's
+          // left/right edge anchor to that edge so the badge never clips.
+          const align =
+            pctX < 32
+              ? { transform: 'translate(-15%, calc(-100% - 12px))', textAlign: 'left' as const }
+              : pctX > 70
+                ? { transform: 'translate(-85%, calc(-100% - 12px))', textAlign: 'right' as const }
+                : { transform: 'translate(-50%, calc(-100% - 12px))', textAlign: 'center' as const };
+          return (
+            <div
+              className="pointer-events-none absolute z-50 max-w-[240px] whitespace-normal rounded-lg border border-outline-variant bg-on-surface px-2.5 py-1.5 font-body text-[11px] font-medium leading-[15px] text-surface shadow-xl"
+              style={{
+                left: `${pctX}%`,
+                top: `${(coords.dot.cy / 220) * 100}%`,
+                transform: align.transform,
+                textAlign: align.textAlign,
+              }}
+            >
+              {pausedTowns.includes(hoveredMapTown)
+                ? `${townLabel(hoveredMapTown)} (${townPostcodes(hoveredMapTown).join(', ')}) — Paused tonight`
+                : `${townLabel(hoveredMapTown)} · ${townPostcodes(hoveredMapTown).join(', ')}`}
+            </div>
+          );
+        })()}
         <svg
           viewBox="0 0 360 220"
           className="w-full h-full"
           role="img"
           aria-label="Map of delivery zones from Gibraltar and La Línea through La Alcaidesa to Sotogrande"
+          onClick={() => setHoveredMapTown(null)}
         >
           {/* Bay of Algeciras & Mediterranean Sea */}
           <rect width="360" height="220" fill="#E8EFEA" />
@@ -220,21 +313,27 @@ export function DeliveryZoneMapCard({
             opacity={zona1Paused ? 0.35 : 1}
           />
 
-          {/* Area Markers — dimmed when their town is paused */}
+          {/* Area Markers — paused towns show a red ✕ instead of a dot.
+              Each has an invisible hit-target that shows the postcode badge
+              on hover / focus / tap. */}
           {(['san-roque', 'alcaidesa', 'sotogrande', 'gibraltar'] as DeliveryTownId[]).map(
             (townId) => {
               const coords = TOWN_MAP_COORDS[townId];
-              const dimmed = pausedTowns.includes(townId);
+              const isPaused = pausedTowns.includes(townId);
               return (
-                <g key={townId} opacity={dimmed ? 0.3 : 1}>
-                  <circle
-                    cx={coords.dot.cx}
-                    cy={coords.dot.cy}
-                    r="3.5"
-                    fill="#777775"
-                    stroke="#FFFFFF"
-                    strokeWidth="1"
-                  />
+                <g key={townId}>
+                  {isPaused ? (
+                    <TownCross cx={coords.dot.cx} cy={coords.dot.cy} />
+                  ) : (
+                    <circle
+                      cx={coords.dot.cx}
+                      cy={coords.dot.cy}
+                      r="3.5"
+                      fill="#777775"
+                      stroke="#FFFFFF"
+                      strokeWidth="1"
+                    />
+                  )}
                   <text
                     x={coords.label.x}
                     y={coords.label.y}
@@ -242,17 +341,50 @@ export function DeliveryZoneMapCard({
                     fontSize={coords.label.size}
                     fontWeight="600"
                     fill="#1A1A1A"
+                    opacity={isPaused ? 0.55 : 1}
                   >
                     {coords.label.text}
                   </text>
+                  <title>
+                    {`${townLabel(townId)} · Postcodes: ${townPostcodes(townId).join(', ')}${
+                      isPaused ? ' (Paused tonight)' : ''
+                    }`}
+                  </title>
+                  {/* Invisible hit-target for hover / focus / tap */}
+                  <circle
+                    cx={coords.dot.cx}
+                    cy={coords.dot.cy}
+                    r="12"
+                    fill="transparent"
+                    tabIndex={0}
+                    className="cursor-pointer focus:outline-none"
+                    onMouseEnter={() => setHoveredMapTown(townId)}
+                    onMouseLeave={() =>
+                      setHoveredMapTown((prev) => (prev === townId ? null : prev))
+                    }
+                    onFocus={() => setHoveredMapTown(townId)}
+                    onBlur={() =>
+                      setHoveredMapTown((prev) => (prev === townId ? null : prev))
+                    }
+                    onClick={(e) => {
+                      // Tap on mobile toggles; stop bubbling so the map
+                      // background's clear-on-click doesn't swallow it.
+                      e.stopPropagation();
+                      setHoveredMapTown((prev) => (prev === townId ? null : townId));
+                    }}
+                  />
                 </g>
               );
             }
           )}
 
-          {/* Kitchen Hub Pin (La Línea) — dimmed when La Línea is paused */}
-          <g opacity={zona1Paused ? 0.3 : 1}>
-            <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" strokeWidth="1.8" />
+          {/* Kitchen Hub Pin (La Línea) — red ✕ when La Línea is paused */}
+          <g>
+            {zona1Paused ? (
+              <TownCross cx={128} cy={126} />
+            ) : (
+              <circle cx="128" cy="126" r="5.5" fill="#2D4739" stroke="#FFFFFF" strokeWidth="1.8" />
+            )}
             <text
               x="137"
               y="123"
@@ -260,6 +392,7 @@ export function DeliveryZoneMapCard({
               fontSize="9.5"
               fontWeight="600"
               fill="#1A1A1A"
+              opacity={zona1Paused ? 0.55 : 1}
             >
               Secret Sushi Kitchen
             </text>
@@ -269,9 +402,35 @@ export function DeliveryZoneMapCard({
               fontFamily="Instrument Sans, sans-serif"
               fontSize="8.5"
               fill="#464745"
+              opacity={zona1Paused ? 0.55 : 1}
             >
               La Línea
             </text>
+            <title>
+              {`${townLabel('la-linea')} · Postcodes: ${townPostcodes('la-linea').join(', ')}${
+                zona1Paused ? ' (Paused tonight)' : ''
+              }`}
+            </title>
+            <circle
+              cx={TOWN_MAP_COORDS['la-linea'].dot.cx}
+              cy={TOWN_MAP_COORDS['la-linea'].dot.cy}
+              r="12"
+              fill="transparent"
+              tabIndex={0}
+              className="cursor-pointer focus:outline-none"
+              onMouseEnter={() => setHoveredMapTown('la-linea')}
+              onMouseLeave={() =>
+                setHoveredMapTown((prev) => (prev === 'la-linea' ? null : prev))
+              }
+              onFocus={() => setHoveredMapTown('la-linea')}
+              onBlur={() =>
+                setHoveredMapTown((prev) => (prev === 'la-linea' ? null : prev))
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                setHoveredMapTown((prev) => (prev === 'la-linea' ? null : 'la-linea'));
+              }}
+            />
           </g>
 
           {/* Active User Pin */}

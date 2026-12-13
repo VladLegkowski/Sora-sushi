@@ -203,14 +203,39 @@ export const INITIAL_ORDERS: Order[] = [
 ];
 
 export const DELIVERY_TOWNS = [
-  { id: 'la-linea', label: 'La Línea', full: 'La Línea', zone: 1 },
-  { id: 'gibraltar', label: 'Gibraltar', full: 'Gibraltar', zone: 2 },
-  { id: 'san-roque', label: 'San Roque', full: 'San Roque, Cádiz', zone: 2 },
+  {
+    id: 'la-linea',
+    label: 'La Línea',
+    full: 'La Línea',
+    zone: 1,
+    postcodes: ['11300', '11315'],
+  },
+  {
+    id: 'gibraltar',
+    label: 'Gibraltar',
+    full: 'Gibraltar',
+    zone: 2,
+    postcodes: ['GX11 1AA'],
+  },
+  {
+    id: 'san-roque',
+    label: 'San Roque',
+    full: 'San Roque, Cádiz',
+    zone: 2,
+    postcodes: ['11316', '11360'],
+  },
   {
     id: 'alcaidesa',
     label: 'Alcaidesa / San Roque Club',
     full: 'La Alcaidesa, San Roque Club',
     zone: 2,
+    postcodes: ['11313'],
   },
-  { id: 'sotogrande', label: 'Sotogrande', full: 'Paseo del Parque, Sotogrande', zone: 2 },
+  {
+    id: 'sotogrande',
+    label: 'Sotogrande',
+    full: 'Paseo del Parque, Sotogrande',
+    zone: 2,
+    postcodes: ['11310'],
+  },
 ] as const;

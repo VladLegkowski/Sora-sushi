@@ -65,3 +65,83 @@
     }
   }
 }
+
+/* Dynamite-fuse animated border (reached-minimum celebration) */
+@property --fuse-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes fuse-spin {
+  to {
+    --fuse-angle: 360deg;
+  }
+}
+
+@keyframes fuse-ignite {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Crisp 2px animated perimeter: dark nori-green cord, salmon-coral burning
+   tail, amber-gold spark head, and a short "burnt" transparent gap. */
+.fuse-border-card {
+  position: relative;
+  /* Transparent border keeps the card's box size identical to the plain
+     variant, so swapping back to the normal border causes no layout shift. */
+  border: 2px solid transparent;
+  box-shadow: 0 0 12px rgba(232, 106, 88, 0.25);
+  animation: fuse-ignite 160ms ease-out;
+}
+
+.fuse-border-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--fuse-angle),
+    #2d4739 0deg,
+    #2d4739 260deg,
+    #e86a58 320deg,
+    #ffb703 358deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  /* 5x quicker: two fast laps (0.16s each), then the fuse class is removed */
+  animation: fuse-spin 0.16s linear 2;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fuse-border-card,
+  .fuse-border-card::before {
+    animation: none;
+  }
+  .fuse-border-card::before {
+    /* Static fuse border when motion is reduced */
+    background: conic-gradient(
+      from 0deg,
+      #2d4739 0deg,
+      #2d4739 300deg,
+      #e86a58 350deg,
+      #ffb703 360deg
+    );
+  }
+}

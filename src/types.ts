@@ -37,6 +37,8 @@ export interface DeliveryTownInfo {
   label: string;
   full: string;
   zone: DeliveryZoneId;
+  /** Postcodes served in this town — single source of truth for validation. */
+  postcodes: readonly string[];
 }
 
 export interface DeliveryZoneInfo {

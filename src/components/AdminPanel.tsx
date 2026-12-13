@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  MapPin,
   Pencil,
   Plus,
   Trash2,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { MenuCategory, MenuItem, Order, OrderStatus, StoreSettings } from '../types';
 import { DELIVERY_TOWNS } from '../data/menuData';
+import { extractAddressAndPin } from '../utils/geocoding';
 import {
   PAYMENT_DISPLAY_LABEL,
   buildAcceptanceMessage,
@@ -579,8 +581,8 @@ export function AdminPanel({
                     aria-checked={active}
                     title={
                       active
-                        ? `${town.label} is accepting deliveries — tap to pause`
-                        : `${town.label} is paused — tap to resume deliveries`
+                        ? `${town.label} (${town.postcodes.join(', ')}) is accepting deliveries — tap to pause`
+                        : `${town.label} (${town.postcodes.join(', ')}) is paused — tap to resume deliveries`
                     }
                     onClick={() =>
                       onUpdateSettings({
@@ -595,7 +597,12 @@ export function AdminPanel({
                         : 'bg-error-container border-error/40 text-on-error-container'
                     }`}
                   >
-                    <span className={active ? '' : 'line-through'}>{town.label}</span>
+                    <span className={`inline-flex flex-col items-start leading-tight ${active ? '' : 'line-through'}`}>
+                      <span>{town.label}</span>
+                      <span className="font-mono text-[10px] font-medium opacity-75">
+                        {town.postcodes.join(', ')}
+                      </span>
+                    </span>
                     <span
                       className={`font-label text-[10px] font-bold uppercase tracking-wider ${
                         active ? 'text-primary' : 'text-error'
@@ -683,6 +690,7 @@ export function AdminPanel({
             const totalDisplay = orderTotalDisplay(order);
             const paymentLabel = PAYMENT_DISPLAY_LABEL[order.paymentMethod];
             const isActive = ACTIVE_STATUSES.includes(order.status);
+            const { address: streetAddress, pinUrl } = extractAddressAndPin(order.address);
 
             return (
               <article
@@ -716,16 +724,27 @@ export function AdminPanel({
                       {order.customerName}
                     </h3>
                     <p className="font-body text-[12px] text-on-surface-variant">
-                      {order.address} · Zone {order.zone} ·{' '}
+                      {streetAddress} · Zone {order.zone} ·{' '}
                       <span className="font-mono tabular-nums">
                         {formatAge(order.createdAt, nowTs)}
                       </span>
                     </p>
-                    {order.customerPhone && (
-                      <p className="font-body text-[12px] text-on-surface-variant">
-                        📱 {order.customerPhone}
-                      </p>
-                    )}
+                    <div className="flex items-center gap-3 font-body text-[12px] text-on-surface-variant">
+                      {order.customerPhone && (
+                        <span>📱 {order.customerPhone}</span>
+                      )}
+                      {pinUrl && (
+                        <a
+                          href={pinUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-label text-[12px] font-semibold text-primary hover:underline"
+                        >
+                          <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                          Open Map Pin
+                        </a>
+                      )}
+                    </div>
                   </div>
 
                   <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums shrink-0">
