@@ -57,8 +57,39 @@ const STATUS_PILL: Record<OrderStatus, { label: string; className: string }> = {
   rejected: { label: 'Rejected', className: 'bg-error-container text-on-error-container' },
 };
 
-function formatAge(createdAt: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000));
+// Two-tap reject action, always available on active order cards: first tap
+// arms the confirm state, second tap within 4s actually rejects.
+function RejectButton({
+  orderId,
+  rejectConfirmId,
+  onTap,
+}: {
+  orderId: string;
+  rejectConfirmId: string | null;
+  onTap: () => void;
+}) {
+  const confirming = rejectConfirmId === orderId;
+  return (
+    <button
+      type="button"
+      onClick={onTap}
+      aria-label={
+        confirming
+          ? `Confirm rejection of order ${orderId}`
+          : `Reject order ${orderId}`
+      }
+      className={`w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold transition-all duration-150 ${
+        confirming
+          ? 'bg-error text-on-error'
+          : 'bg-surface-container-low border border-outline-variant text-error hover:bg-surface-container'
+      }`}
+    >
+      {confirming ? 'Confirm Reject?' : 'Reject (WA)'}
+    </button>
+  );
+}
+
+function formatAge(createdAt: string, now: number): string {  const minutes = Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
@@ -767,55 +798,57 @@ export function AdminPanel({
                         >
                           Accept Order (WA)
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRejectTap(order)}
-                          aria-label={
-                            rejectConfirmId === order.id
-                              ? `Confirm rejection of order ${order.id}`
-                              : `Reject order ${order.id}`
-                          }
-                          className={`w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold transition-all duration-150 ${
-                            rejectConfirmId === order.id
-                              ? 'bg-error text-on-error'
-                              : 'bg-surface-container-low border border-outline-variant text-error hover:bg-surface-container'
-                          }`}
-                        >
-                          {rejectConfirmId === order.id
-                            ? 'Confirm Reject?'
-                            : 'Reject (WA)'}
-                        </button>
+                        <RejectButton
+                          orderId={order.id}
+                          rejectConfirmId={rejectConfirmId}
+                          onTap={() => handleRejectTap(order)}
+                        />
                       </div>
                     )}
 
-                    {order.status === 'accepted' &&
-                      (order.isPaid ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOutForDelivery(order)}
-                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
-                        >
-                          Out for Delivery (WA)
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          title="Confirm payment first — the order can only go out for delivery once it's paid"
-                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container text-on-surface-variant cursor-not-allowed"
-                        >
-                          Out for Delivery (Confirm payment first)
-                        </button>
-                      ))}
+                    {order.status === 'accepted' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {order.isPaid ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOutForDelivery(order)}
+                            className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                          >
+                            Out for Delivery (WA)
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            title="Confirm payment first — the order can only go out for delivery once it's paid"
+                            className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container text-on-surface-variant cursor-not-allowed"
+                          >
+                            Out for Delivery (Confirm payment first)
+                          </button>
+                        )}
+                        <RejectButton
+                          orderId={order.id}
+                          rejectConfirmId={rejectConfirmId}
+                          onTap={() => handleRejectTap(order)}
+                        />
+                      </div>
+                    )}
 
                     {order.status === 'out_for_delivery' && (
-                      <button
-                        type="button"
-                        onClick={() => handleFulfilled(order)}
-                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-success-container text-on-success-container hover:opacity-90 active:scale-[0.99] transition-all duration-150"
-                      >
-                        Mark Fulfilled &amp; Thank (WA)
-                      </button>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleFulfilled(order)}
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-success-container text-on-success-container hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                        >
+                          Mark Fulfilled &amp; Thank (WA)
+                        </button>
+                        <RejectButton
+                          orderId={order.id}
+                          rejectConfirmId={rejectConfirmId}
+                          onTap={() => handleRejectTap(order)}
+                        />
+                      </div>
                     )}
 
                     {!order.isPaid && (

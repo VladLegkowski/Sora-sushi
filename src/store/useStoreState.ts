@@ -52,8 +52,9 @@ const DEFAULT_SETTINGS: StoreSettings = {
 interface DbSettingsRow {
   id: number;
   is_open: boolean;
-  zone1_min: number;
-  zone2_min: number;
+  // Column names match the live table (verified via the REST API).
+  zone1_min_eur: number;
+  zone2_min_gbp: number;
   paused_towns?: string[] | null;
   // Legacy coarse zone flags kept for backward-compatible fallbacks.
   zone1_open?: boolean | null;
@@ -251,8 +252,14 @@ export function useStoreState() {
     if (!row) return;
     setSettings({
       isOpen: rawIsOpen(row.is_open),
-      zone1MinEur: finiteOrDefault(row.zone1_min, DEFAULT_SETTINGS.zone1MinEur),
-      zone2MinGbp: finiteOrDefault(row.zone2_min, DEFAULT_SETTINGS.zone2MinGbp),
+      zone1MinEur: finiteOrDefault(
+        row.zone1_min_eur,
+        DEFAULT_SETTINGS.zone1MinEur
+      ),
+      zone2MinGbp: finiteOrDefault(
+        row.zone2_min_gbp,
+        DEFAULT_SETTINGS.zone2MinGbp
+      ),
       pausedTowns: pausedTownsFromLegacyZones(
         row.paused_towns,
         row.zone1_open,
