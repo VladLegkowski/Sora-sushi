@@ -1,7 +1,6 @@
 import { CartItem, MenuItem, Order, PaymentMethodMeta } from '../types';
 
-export const HERO_IMAGE_URL =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCiX70rSMQHlH8dAm9ycMN48YTiAp_eKN81av-ibqsDod0HeTXze7XHeT9bpLTAKXEmlUhHmRek-OKDI0KYyK2Eo0imQ2UiQ_RR48jch2efj2r8GMeqL35IEU2owC_5FSdlnlMWg0PMiJ1xkPMxBqk3WR4M59BSW9C6d5wLmX7_qlpjdi9vc-Cey2pJffhNGkxe5El0H3vhKikpePVvsDsfX_6UmDY6aCb_K-TDuWkY_xQZW3h2tfEHDci7E21t';
+export const HERO_IMAGE_URL = '/src/assets/images/hero-artisan-sushi.jpeg';
 
 export const EUR_TO_GBP = 0.86;
 
@@ -17,8 +16,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 5.6,
     isAvailable: true,
     sortOrder: 1,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBOpdy3F-KOg67HaucNqqO46cZSn2IqY0VR8efh5DbG96fhHCkfE8jmoSMqmTIKpBhf3ogh-3oNRFYxNJHXxeisdLzaBoS_yB1rjSrWwku4lOWb4IGRhpGKTJR2pabifLGaz-MOuc86eVDDg8Na9uhXsL8X7sYHrls54CPNOwnQuu_Mkg_CZwmpVkYKZamsM8mN3YXeW0uwwAy6J1VON2kZuUMXG_KyE4XAAg7ojxGK6c6Q1zyoX9jQ',
+    imageUrl: '/src/assets/images/cucumber-kappa-maki.jpg',
   },
   {
     id: 'avocado-maki',
@@ -31,8 +29,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 6.0,
     isAvailable: true,
     sortOrder: 2,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCsWVAadxzWbEy235VFWdF699joKjX0lf4tViAyyUuaarB25kASCgDvzywV47A9eLeB4q7fZDOyMKUo4dlON24Ntqh_LKFqB6GFRBfjk9sa0jnsa9PmgkyvqujXCf9vEu0oGKH-eTzfmqz70SRSBBnZZCR0rV_FLj7JdwGbHjoyPbyt9VSTUh6hHJvMbSEQBQTATIWLDyfCL-aVeFGv-Fk4f3IFWWQ1RrEbKnsvUWFLsPXmcanbMQ',
+    imageUrl: '/src/assets/images/avocado-sesame-maki.jpg',
   },
   {
     id: 'salmon-maki',
@@ -45,8 +42,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 8.2,
     isAvailable: true,
     sortOrder: 3,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAE5J8fijU3mDrmHgXILiBd-1RGy94eK-fIPG_tUnpff6KAV6ipHhkrtKUcGFbWR-wTjw8Rx4HgVLGIOom61h57K7KqCbcTJa8rhYnUj0dwdNVR_2rf7NBHpMzkjSJEX1YTwcKDulKTd-zG_6r69cj-5cBBvGJF3oaewsJQmKffsxKbO9LZLG8RvN5cFwXlZyio1W9Fplm35L6nv4KgwkgI-6Quqp9VruHpr0q87tVN-W09k9Eg',
+    imageUrl: '/src/assets/images/fresh-salmon-maki.jpg',
   },
   {
     id: 'tuna-tekka-maki',
@@ -59,8 +55,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 9.0,
     isAvailable: true,
     sortOrder: 4,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrDL6XHf9-sooXIsVL44tbyszWXgaQCJa3ZyHDPLa7DZ5SXZQPtaIEspzwZYxH26PZqA7k1FUNjSksY2Qovp8KczwMDyoDAzCCovpS9ssTnEePAZlbBaIBi8KO7vc3A2_JgEInzNI6sJ-joL9DLyrDanajkCGOVzXa26dEio2HEU_O9AW-E9tIyL_N4r1bfi5H0x3jpPQYXuC4xFSUjRj8RWpNKuNzlX30Ke3qKBfhlcaIhxCQ',
+    imageUrl: '/src/assets/images/tuna-tekka-maki.jpg',
   },
   {
     id: 'nigiri-duo',
@@ -73,8 +68,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 9.9,
     isAvailable: true,
     sortOrder: 5,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCmHHGHvMTNIwDsY7np9ejfXJHPpww82kLVvLAN6WX9ZVSi27AUeD4kdL2BKsuhhoGtgxDcZoDCom8AuPRlCiU_VbG7viSYGWzDD7idR-36EnKj_8tZ5YynFN8IvzkNvGppWEqAgz1AqcXnic6IX6Ejd0Rnq_xxrIQfNKDuy51-NgwLSNSWo0Gm1m0wqKuC4aRugCc1k50O8DOSCbHf9zR9ml_kAvs1PTDbkuhE8UnBeOcpWA',
+    imageUrl: '/src/assets/images/salmon-tuna-nigiri-duo.jpg',
   },
   {
     id: 'dragon-roll',
@@ -87,8 +81,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 11.6,
     isAvailable: true,
     sortOrder: 6,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCRqZcKyYvtPEuY0Gs9K2RZV5XpWw8mEggKOHxEK_WQzgQGuuBVV-E3mlYAK4LAGylbI3L1i-xyURs4gBWlT63DT7KWpSQ9M0NCyWCS_hklUOy1QRjdoXbYAtr6Sk73xR0W8Qr0z5bVy4Sj6I3g-qVlAlMq0bzi42D-3PNDDe7hL98KGlUeLxKWWN3Mfbb9VIF9gdrGSfbzsVmI8o8_oZd_tTH49PP569UzJSICduVUIeOHEiHbGfu3OXvrLfRimSc',
+    imageUrl: '/src/assets/images/spicy-salmon-dragon-roll.jpg',
   },
   {
     id: 'evening-combo',
@@ -101,8 +94,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 16.8,
     isAvailable: true,
     sortOrder: 7,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCub9NLx4uXrQStftX-nZlKxRi0StlJDBla7tHVGr99W_k9Qm-vd-y7zE-kX2o2A2nDlthJ3tcY44l7bNXoG9UuGcc4fzNxUl-K4qQM46bnJqu_FJpJKBvMorrNooMfC0OCzhqy-PnFThdaCreaEHe9pTWFE7Eh7Yt7AXKzBUTTTivSTkQM1q14o1COUi3v0Q4xCPw1k1H6ptVXTfJoC7a10ibaAD8IdKl_2Lo7eoiQXaL-rYqI5IuSF1G8lAN4',
+    imageUrl: '/src/assets/images/sora-sushi-evening-combo.jpg',
   },
 ];
 

@@ -52,6 +52,16 @@
     scroll-behavior: smooth;
   }
 
+  /* Tailwind v4's preflight resets buttons to cursor:default; restore the
+     pointer for interactive elements (disabled controls stay default/not-allowed). */
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  a,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;

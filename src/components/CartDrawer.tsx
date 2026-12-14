@@ -389,7 +389,10 @@ export function CartDrawer({
     return () => window.clearTimeout(timer);
   }, [open, fuseMinReached]);
 
-  if (!open) return null;
+  // Slide animation: the drawer stays mounted while closed — the panel is
+  // translated off-screen with a transform transition, and `inert` blocks
+  // focus/clicks while it is hidden (respects prefers-reduced-motion via CSS).
+  const drawerClosed = !open;
 
   const pct = activeZoneMinEur > 0 ? Math.min(100, Math.round((cartTotalEur / activeZoneMinEur) * 100)) : 100;
   const diff = Math.max(0, activeZoneMinEur - cartTotalEur);
@@ -525,13 +528,26 @@ export function CartDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Your Order">
+    <div
+      className={`fixed inset-0 z-50 flex justify-end ${drawerClosed ? 'pointer-events-none' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your Order"
+      aria-hidden={drawerClosed || undefined}
+      inert={drawerClosed}
+    >
       <div
-        className="absolute inset-0 bg-deep-charcoal/50 transition-opacity"
+        className={`absolute inset-0 bg-deep-charcoal/50 transition-opacity duration-300 ease-out ${
+          drawerClosed ? 'opacity-0' : 'opacity-100'
+        }`}
         onClick={handleClose}
       />
 
-      <aside className="relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-full overflow-y-auto shadow-xl">
+      <aside
+        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-full overflow-y-auto shadow-xl transition-transform duration-300 ease-out ${
+          drawerClosed ? 'translate-x-full' : 'translate-x-0'
+        }`}
+      >
         {/* Drawer Header */}
         <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">

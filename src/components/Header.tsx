@@ -4,6 +4,7 @@ export type ActiveView = 'storefront' | 'admin';
 
 interface HeaderProps {
   activeView: ActiveView;
+  isAbout?: boolean;
   onChangeView: (view: ActiveView) => void;
   isOpen: boolean;
   cartCount: number;
@@ -12,12 +13,17 @@ interface HeaderProps {
 
 export function Header({
   activeView,
+  isAbout = false,
   onChangeView,
   isOpen,
   cartCount,
   onOpenCart,
 }: HeaderProps) {
   const scrollToSection = (sectionId: string) => {
+    if (isAbout) {
+      window.location.href = `/#${sectionId}`;
+      return;
+    }
     if (activeView !== 'storefront') {
       onChangeView('storefront');
       window.setTimeout(() => {
@@ -28,13 +34,21 @@ export function Header({
     }
   };
 
+  const goHome = () => {
+    if (isAbout) {
+      window.location.href = '/';
+      return;
+    }
+    onChangeView('storefront');
+  };
+
   return (
     <header className="sticky top-0 z-30 bg-surface border-b border-outline-variant">
       <div className="max-w-6xl mx-auto px-4 md:px-6 py-2.5 md:py-3 flex items-center justify-between gap-3 md:gap-8">
         {/* Zone 1: Brand Lockup */}
         <button
           type="button"
-          onClick={() => onChangeView('storefront')}
+          onClick={goHome}
           className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
         >
           <span
@@ -64,6 +78,17 @@ export function Header({
           >
             Tonight&apos;s Menu
           </button>
+          <a
+            href="/behind-the-roll"
+            aria-current={isAbout ? 'page' : undefined}
+            className={`hidden md:inline-block font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              isAbout
+                ? 'text-on-surface underline decoration-secondary decoration-2 underline-offset-4'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Behind the Roll
+          </a>
         </nav>
 
         {/* Zone 3: Status & Primary Cart Action */}
@@ -83,8 +108,7 @@ export function Header({
             <span className="hidden sm:inline">
               {isOpen ? "Open for Tonight's Batch" : 'Sold Out - Back Tomorrow'}
             </span>
-            <span className="sm:hidden">{isOpen ? "Open for Tonight's Batch" : 'Sold Out - Back Tomorrow'}
-</span>
+            <span className="sm:hidden">{isOpen ? 'Open' : 'Closed'}</span>
           </div>
 
           <button

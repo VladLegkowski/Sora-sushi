@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { HERO_IMAGE_URL } from '../data/menuData';
 import { SushiImage } from './SushiImage';
 
@@ -27,6 +28,13 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
         <p className="font-body text-[14px] md:text-[16px] leading-[22px] text-on-primary/90 max-w-prose">
           Delivering across La Línea, Gibraltar, Alcaidesa &amp; Sotogrande
         </p>
+        <a
+          href="/behind-the-roll"
+          className="mt-1 inline-flex self-start items-center gap-1.5 px-3 py-1.5 rounded-full border border-on-primary/40 text-on-primary font-label text-[12px] font-semibold hover:bg-on-primary/10 transition-colors sm:hidden"
+        >
+          Read our story
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </a>
       </div>
     </div>
   );
