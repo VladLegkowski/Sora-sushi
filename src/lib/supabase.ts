@@ -7,6 +7,7 @@ import {
   OrderStatus,
   PaymentMethodId,
 } from '../types';
+import { projectImageForItem } from '../data/menuData';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -100,7 +101,8 @@ export function rowToMenuItem(row: DbMenuItemRow): MenuItem {
     description: row.description ?? '',
     priceEur: Number(row.price_eur),
     priceGbp: Number(row.price_gbp),
-    imageUrl: row.image_url ?? '',
+    // Images come from project assets, not the database (same as the hero).
+    imageUrl: projectImageForItem(row.id),
     isAvailable: row.is_available !== false,
     sortOrder: Number(row.sort_order) || 0,
   };

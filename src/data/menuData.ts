@@ -4,6 +4,22 @@ export const HERO_IMAGE_URL = '/src/assets/images/hero-artisan-sushi.jpeg';
 
 export const EUR_TO_GBP = 0.86;
 
+// Menu item images ship with the project (same pattern as HERO_IMAGE_URL)
+// instead of being served from the database.
+const ITEM_IMAGES: Record<string, string> = {
+  'kappa-maki': '/src/assets/images/cucumber-kappa-maki.jpg',
+  'avocado-maki': '/src/assets/images/avocado-sesame-maki.jpg',
+  'salmon-maki': '/src/assets/images/fresh-salmon-maki.jpg',
+  'tuna-tekka-maki': '/src/assets/images/tuna-tekka-maki.jpg',
+  'nigiri-duo': '/src/assets/images/salmon-tuna-nigiri-duo.jpg',
+  'dragon-roll': '/src/assets/images/spicy-salmon-dragon-roll.jpg',
+  'evening-combo': '/src/assets/images/sora-sushi-evening-combo.jpg',
+};
+
+export function projectImageForItem(id: string): string {
+  return ITEM_IMAGES[id] ?? '';
+}
+
 export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'kappa-maki',
@@ -16,7 +32,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 5.6,
     isAvailable: true,
     sortOrder: 1,
-    imageUrl: '/src/assets/images/cucumber-kappa-maki.jpg',
+    imageUrl: projectImageForItem('kappa-maki'),
   },
   {
     id: 'avocado-maki',
@@ -29,7 +45,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 6.0,
     isAvailable: true,
     sortOrder: 2,
-    imageUrl: '/src/assets/images/avocado-sesame-maki.jpg',
+    imageUrl: projectImageForItem('avocado-maki'),
   },
   {
     id: 'salmon-maki',
@@ -42,7 +58,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 8.2,
     isAvailable: true,
     sortOrder: 3,
-    imageUrl: '/src/assets/images/fresh-salmon-maki.jpg',
+    imageUrl: projectImageForItem('salmon-maki'),
   },
   {
     id: 'tuna-tekka-maki',
@@ -55,7 +71,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 9.0,
     isAvailable: true,
     sortOrder: 4,
-    imageUrl: '/src/assets/images/tuna-tekka-maki.jpg',
+    imageUrl: projectImageForItem('tuna-tekka-maki'),
   },
   {
     id: 'nigiri-duo',
@@ -68,7 +84,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 9.9,
     isAvailable: true,
     sortOrder: 5,
-    imageUrl: '/src/assets/images/salmon-tuna-nigiri-duo.jpg',
+    imageUrl: projectImageForItem('nigiri-duo'),
   },
   {
     id: 'dragon-roll',
@@ -81,7 +97,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 11.6,
     isAvailable: true,
     sortOrder: 6,
-    imageUrl: '/src/assets/images/spicy-salmon-dragon-roll.jpg',
+    imageUrl: projectImageForItem('dragon-roll'),
   },
   {
     id: 'evening-combo',
@@ -94,7 +110,7 @@ export const MENU_ITEMS: MenuItem[] = [
     priceGbp: 16.8,
     isAvailable: true,
     sortOrder: 7,
-    imageUrl: '/src/assets/images/sora-sushi-evening-combo.jpg',
+    imageUrl: projectImageForItem('evening-combo'),
   },
 ];
 
