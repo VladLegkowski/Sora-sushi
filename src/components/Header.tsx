@@ -127,18 +127,6 @@ export function Header({
           >
             Behind the Roll
           </a>
-          {/* Compact mobile shortcut to Private Events */}
-          <a
-            href="/events"
-            aria-current={isEvents ? 'page' : undefined}
-            className={`md:hidden font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              isEvents
-                ? 'text-on-surface underline decoration-secondary decoration-2 underline-offset-4'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            Events
-          </a>
         </nav>
 
         {/* Zone 3: Order Tracker & Primary Cart Action */}
