@@ -22,6 +22,14 @@ export function buildWhatsAppUrl(rawPhone: string, message: string): string | nu
   return `https://wa.me/${withCountry}?text=${encodeURIComponent(message)}`;
 }
 
+// Kitchen's own WhatsApp number for customer-initiated chats (delivery
+// questions, order issues). Single source of truth — update here if it changes.
+export const KITCHEN_WHATSAPP_NUMBER = '+34 611 234 567';
+
+export function kitchenWhatsAppUrl(message: string): string | null {
+  return buildWhatsAppUrl(KITCHEN_WHATSAPP_NUMBER, message);
+}
+
 export function buildAcceptanceMessage(order: Order): string {
   const totalDisplay = orderTotalDisplay(order);
   const paymentLabel = PAYMENT_DISPLAY_LABEL[order.paymentMethod];

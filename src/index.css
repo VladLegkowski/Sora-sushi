@@ -1,43 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --color-warm-off-white: #FAF9F6;
-  --color-deep-charcoal: #1A1A1A;
-  --color-nori-green: #2D4739;
-  --color-on-nori-green: #FFFFFF;
-  --color-salmon-coral: #E86A58;
-  --color-on-salmon-coral: #1A1A1A;
+  /* Midnight Izakaya — Warm Cedar & Espresso surfaces. Warm and inviting,
+     never pure black, never near-black charcoal. */
+  --color-surface: #1E1916;
+  --color-on-surface: #F7F1E8;
+  --color-surface-container-lowest: #28221E;
+  --color-surface-container-low: #322B26;
+  --color-surface-container: #3D342E;
+  --color-surface-container-high: #4A4038;
+  --color-on-surface-variant: #C7BDB0;
 
-  --color-primary: #2D4739;
-  --color-on-primary: #FFFFFF;
-  --color-primary-container: #CCEAD6;
-  --color-on-primary-container: #062014;
+  --color-outline: #7A7167;
+  --color-outline-variant: #473D36;
+
+  --color-primary: #3D6B52;
+  --color-on-primary: #F7F1E8;
+  --color-primary-container: #1D3528;
+  --color-on-primary-container: #B8E6CC;
 
   --color-secondary: #E86A58;
-  --color-on-secondary: #1A1A1A;
-  --color-secondary-container: #FFEDEA;
-  --color-on-secondary-container: #650904;
+  --color-on-secondary: #12100E;
+  --color-secondary-container: #3B1E1A;
+  --color-on-secondary-container: #FFB4A8;
 
-  --color-surface: #FAF9F6;
-  --color-on-surface: #1A1A1A;
-  --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F1F1EE;
-  --color-surface-container: #EBEAE6;
-  --color-surface-container-high: #E3E2E0;
-  --color-on-surface-variant: #464745;
+  /* Warm paper-lantern gold — active batch / rolling highlights. */
+  --color-amber: #E5A93C;
 
-  --color-outline: #777775;
-  --color-outline-variant: #C7C6C4;
+  --color-success: #4E9A6D;
+  --color-on-success: #12100E;
+  --color-success-container: #182E22;
+  --color-on-success-container: #B8E6CC;
 
-  --color-success: #2D4739;
-  --color-on-success: #FFFFFF;
-  --color-success-container: #DAF8E4;
-  --color-on-success-container: #062014;
+  --color-error: #E5534B;
+  --color-on-error: #F7F1E8;
+  --color-error-container: #3A1816;
+  --color-on-error-container: #FFB4AB;
 
-  --color-error: #BA1A1A;
-  --color-on-error: #FFFFFF;
-  --color-error-container: #FFDAD6;
-  --color-on-error-container: #410002;
+  /* Legacy aliases kept so pre-rename usages keep compiling; new code
+     should prefer the semantic tokens above. */
+  --color-deep-charcoal: #1E1916;
+  --color-warm-off-white: #F7F1E8;
+  --color-nori-green: #3D6B52;
+  --color-on-nori-green: #F7F1E8;
+  --color-salmon-coral: #E86A58;
+  --color-on-salmon-coral: #12100E;
 
   --font-display: "Alata", sans-serif;
   --font-headline: "Alata", sans-serif;
@@ -101,14 +108,14 @@
   }
 }
 
-/* Crisp 2px animated perimeter: dark nori-green cord, salmon-coral burning
+/* Crisp 2px animated perimeter: nori-green cord, salmon-coral burning
    tail, amber-gold spark head, and a short "burnt" transparent gap. */
 .fuse-border-card {
   position: relative;
   /* Transparent border keeps the card's box size identical to the plain
      variant, so swapping back to the normal border causes no layout shift. */
   border: 2px solid transparent;
-  box-shadow: 0 0 12px rgba(232, 106, 88, 0.25);
+  box-shadow: 0 0 12px rgba(232, 106, 88, 0.35);
   animation: fuse-ignite 160ms ease-out;
 }
 
@@ -120,10 +127,10 @@
   padding: 2px;
   background: conic-gradient(
     from var(--fuse-angle),
-    #2d4739 0deg,
-    #2d4739 260deg,
+    #3d6b52 0deg,
+    #3d6b52 260deg,
     #e86a58 320deg,
-    #ffb703 358deg,
+    #e5a93c 358deg,
     transparent 360deg
   );
   -webkit-mask:
@@ -148,10 +155,31 @@
     /* Static fuse border when motion is reduced */
     background: conic-gradient(
       from 0deg,
-      #2d4739 0deg,
-      #2d4739 300deg,
+      #3d6b52 0deg,
+      #3d6b52 300deg,
       #e86a58 350deg,
-      #ffb703 360deg
+      #e5a93c 360deg
     );
+  }
+}
+
+/* Soft breathing glow for the header's live order-tracker dot. */
+@keyframes tracker-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 169, 60, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(229, 169, 60, 0);
+  }
+}
+
+.tracker-pulse-dot {
+  animation: tracker-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-pulse-dot {
+    animation: none;
   }
 }

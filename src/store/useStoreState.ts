@@ -28,6 +28,7 @@ import {
   OrderStatus,
   PaymentMethodId,
   StoreSettings,
+  TrackedOrderSnapshot,
   TrackedOrderStatus,
 } from '../types';
 
@@ -38,6 +39,7 @@ const STORAGE_KEYS = {
   address: 'secret_kitchen_address_v1',
   menu: 'secret_kitchen_menu_v1',
   trackedOrder: 'secret_kitchen_active_order_v1',
+  trackedSnapshot: 'secret_kitchen_tracked_snapshot_v1',
 };
 
 const ADMIN_PIN_SESSION_KEY = 'secret_admin_pin';
@@ -255,6 +257,17 @@ export function useStoreState() {
     return typeof stored === 'string' && stored.trim() !== '' ? stored : null;
   });
   const [trackedOrderStatus, setTrackedOrderStatus] = useState<TrackedOrderStatus | null>(null);
+  // Totals/zone of the last submitted order, for the tracker drawer's summary.
+  const [trackedOrderSnapshot, setTrackedOrderSnapshot] = useState<TrackedOrderSnapshot | null>(
+    () => {
+      const stored = readStorage<TrackedOrderSnapshot | null>(
+        STORAGE_KEYS.trackedSnapshot,
+        null
+      );
+      if (!stored || typeof stored !== 'object' || typeof stored.id !== 'string') return null;
+      return stored;
+    }
+  );
   const activeOrderIdRef = useRef(activeOrderId);
   activeOrderIdRef.current = activeOrderId;
 
@@ -262,50 +275,66 @@ export function useStoreState() {
     activeOrderIdRef.current = id;
     setActiveOrderId(id);
     writeStorage(STORAGE_KEYS.trackedOrder, id);
-    if (id === null) setTrackedOrderStatus(null);
+    if (id === null) {
+      writeStorage(STORAGE_KEYS.trackedSnapshot, null);
+      setTrackedOrderSnapshot(null);
+      setTrackedOrderStatus(null);
+    }
   }, []);
 
   const clearTrackedOrder = useCallback(() => {
     persistTrackedOrderId(null);
   }, [persistTrackedOrderId]);
 
-  const refreshTrackedOrder = useCallback(
-    async (orderId?: string) => {
-      const targetId = orderId ?? activeOrderIdRef.current;
-      if (!targetId) return;
+  // Persist the just-submitted order's totals/zone so the tracker drawer can
+  // show a summary snapshot (the status RPC carries no totals).
+  const writeTrackedSnapshot = useCallback((order: Order) => {
+    const snapshot: TrackedOrderSnapshot = {
+      id: order.id,
+      zone: order.zone,
+      currencyDisplay: order.currencyDisplay,
+      totalEur: order.totalEur,
+      totalGbp: order.totalGbp,
+      createdAt: order.createdAt,
+    };
+    writeStorage(STORAGE_KEYS.trackedSnapshot, snapshot);
+    setTrackedOrderSnapshot(snapshot);
+  }, []);
 
-      const clearTracking = () => {
-        if (activeOrderIdRef.current !== null) persistTrackedOrderId(null);
+  const refreshTrackedOrder = useCallback(
+    async (orderId?: string): Promise<boolean> => {
+      const targetId = orderId ?? activeOrderIdRef.current;
+      if (!targetId) return false;
+
+      // A failed manual lookup must not wipe the order this device is already
+      // tracking — only refreshes of the active order may clear tracking.
+      const isManualLookup = orderId !== undefined && orderId !== activeOrderIdRef.current;
+      const clearTracking = (): boolean => {
+        if (!isManualLookup && activeOrderIdRef.current !== null) persistTrackedOrderId(null);
+        return false;
       };
 
       if (useDb && supabase) {
         const { data, error } = await supabase.rpc('get_order_status', {
           p_order_id: targetId,
         });
-        if (error) return; // Transient failure: keep the last known status.
+        if (error) return false; // Transient failure: keep the last known status.
         const row = Array.isArray(data) ? (data[0] ?? null) : (data ?? null);
         const tracked = rpcRowToTrackedStatus(row, targetId);
-        if (tracked === null) {
-          clearTracking();
-          return;
-        }
+        if (tracked === null) return clearTracking();
         if (Date.now() - new Date(tracked.createdAt).getTime() > TRACKED_ORDER_MAX_AGE_MS) {
-          clearTracking();
-          return;
+          return clearTracking();
         }
         setTrackedOrderStatus(tracked);
-        return;
+        if (isManualLookup) persistTrackedOrderId(targetId);
+        return true;
       }
 
       // Fallback mode: the local orders list is the source of truth.
       const target = ordersRef.current.find((o) => o.id === targetId);
-      if (!target) {
-        clearTracking();
-        return;
-      }
+      if (!target) return clearTracking();
       if (Date.now() - new Date(target.createdAt).getTime() > TRACKED_ORDER_MAX_AGE_MS) {
-        clearTracking();
-        return;
+        return clearTracking();
       }
       setTrackedOrderStatus({
         id: target.id,
@@ -313,6 +342,8 @@ export function useStoreState() {
         isPaid: target.isPaid,
         createdAt: target.createdAt,
       });
+      if (isManualLookup) persistTrackedOrderId(targetId);
+      return true;
     },
     [useDb, persistTrackedOrderId]
   );
@@ -810,6 +841,7 @@ export function useStoreState() {
 
         const newOrder = buildOrder(id);
         persistTrackedOrderId(newOrder.id);
+        writeTrackedSnapshot(newOrder);
         setTrackedOrderStatus({
           id: newOrder.id,
           status: newOrder.status,
@@ -828,6 +860,7 @@ export function useStoreState() {
         return updated;
       });
       persistTrackedOrderId(newOrder.id);
+      writeTrackedSnapshot(newOrder);
       setTrackedOrderStatus({
         id: newOrder.id,
         status: newOrder.status,
@@ -838,7 +871,7 @@ export function useStoreState() {
       setCartEmpty();
       return newOrder;
     },
-    [address, cart, useDb, detectedZone, fetchSettingsRow, persistTrackedOrderId]
+    [address, cart, useDb, detectedZone, fetchSettingsRow, persistTrackedOrderId, writeTrackedSnapshot]
   );
 
   const setOrderStatus = useCallback(
@@ -1069,6 +1102,7 @@ export function useStoreState() {
     markOrderPaid,
     activeOrderId,
     trackedOrderStatus,
+    trackedOrderSnapshot,
     refreshTrackedOrder,
     clearTrackedOrder,
   };

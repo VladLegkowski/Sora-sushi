@@ -6,7 +6,7 @@ import { DeliveryZoneMapCard } from './components/DeliveryZoneMapCard';
 import { ActiveView, Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
-import { OrderTrackerBanner } from './components/OrderTrackerBanner';
+import { OrderTrackerDrawer } from './components/OrderTrackerDrawer';
 import { PinGate } from './components/PinGate';
 import { useStoreState } from './store/useStoreState';
 
@@ -20,6 +20,7 @@ export function App() {
   const [isKitchen, setIsKitchen] = useState(() => window.location.hash === '#kitchen');
   const [isAbout, setIsAbout] = useState(() => ABOUT_PATHS.includes(window.location.pathname));
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [trackerOpen, setTrackerOpen] = useState(false);
 
   useEffect(() => {
     const scrollToMenu = () => {
@@ -95,6 +96,7 @@ export function App() {
     setOrderStatus,
     markOrderPaid,
     trackedOrderStatus,
+    trackedOrderSnapshot,
     refreshTrackedOrder,
     clearTrackedOrder,
   } = useStoreState();
@@ -110,6 +112,8 @@ export function App() {
         isOpen={settings.isOpen}
         cartCount={cartCount}
         onOpenCart={() => setCartDrawerOpen(true)}
+        trackedOrderStatus={trackedOrderStatus}
+        onOpenTracker={() => setTrackerOpen(true)}
       />
 
       {isKitchen ? (
@@ -144,36 +148,24 @@ export function App() {
       ) : (
         <>
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 md:py-6 flex flex-col gap-8">
-            {trackedOrderStatus && (
-              <OrderTrackerBanner
-                tracked={trackedOrderStatus}
-                onRefresh={() => void refreshTrackedOrder()}
-                onClear={clearTrackedOrder}
-                onTrackOrder={(orderId) => void refreshTrackedOrder(orderId)}
-              />
-            )}
+            <HeroSection isOpen={settings.isOpen} />
 
-            <section
-              id="zones"
-              className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
-            >
-              <HeroSection isOpen={settings.isOpen} />
-              <DeliveryZoneMapCard
-                zoneSource={zoneSource}
-                onSelectZone={selectZoneStreet}
-                detectedZone={detectedZone}
-                zone1MinEur={settings.zone1MinEur}
-                zone2MinGbp={settings.zone2MinGbp}
-                zone2MinEur={zone2MinEur}
-                pausedTowns={settings.pausedTowns}
-              />
-            </section>
+            <DeliveryZoneMapCard
+              zoneSource={zoneSource}
+              onSelectZone={selectZoneStreet}
+              detectedZone={detectedZone}
+              zone1MinEur={settings.zone1MinEur}
+              zone2MinGbp={settings.zone2MinGbp}
+              zone2MinEur={zone2MinEur}
+              pausedTowns={settings.pausedTowns}
+            />
 
             <MenuSection
               isOpen={settings.isOpen}
               menuItems={menuItems}
               cart={cart}
               onAddToCart={addToCart}
+              onAdjustQty={adjustCartQty}
             />
           </main>
 
@@ -212,6 +204,16 @@ export function App() {
         nextOrderRef={nextOrderRef}
         onAdjustQty={adjustCartQty}
         onSubmitOrder={submitOrder}
+      />
+
+      <OrderTrackerDrawer
+        open={trackerOpen}
+        onClose={() => setTrackerOpen(false)}
+        tracked={trackedOrderStatus}
+        snapshot={trackedOrderSnapshot}
+        onRefresh={() => void refreshTrackedOrder()}
+        onClear={clearTrackedOrder}
+        onTrackOrder={(orderId) => refreshTrackedOrder(orderId)}
       />
     </div>
   );

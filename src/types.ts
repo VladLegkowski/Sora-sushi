@@ -89,6 +89,18 @@ export interface TrackedOrderStatus {
   createdAt: string;
 }
 
+// Client-only snapshot of the last order placed on this device. The
+// get_order_status RPC returns no totals/zone, so the tracker drawer reads
+// these from local storage when the tracked id matches.
+export interface TrackedOrderSnapshot {
+  id: string;
+  zone: DeliveryZoneId;
+  currencyDisplay: 'EUR' | 'GBP';
+  totalEur: number;
+  totalGbp: number;
+  createdAt: string;
+}
+
 export interface StoreSettings {
   isOpen: boolean;
   zone1MinEur: number;
