@@ -1,0 +1,31 @@
+# Secret Sushi Kitchen
+
+> Artisan sushi hand-rolled to order in La Línea de la Concepción (Cádiz, Spain), delivering nightly across La Línea, Gibraltar, San Roque, Alcaidesa / San Roque Club and Sotogrande. Fresh evening batch every night from 19:00 to 23:00. Dual EUR / GBP pricing. Orders via the online storefront (in-app checkout) or WhatsApp on +34 611 234 567.
+
+## Hours
+- Evening batch nightly: 19:00–23:00
+- Outside the batch window the menu stays browsable; ordering reopens when the kitchen goes live
+
+## Location & delivery
+- Kitchen hub: La Línea de la Concepción, Cádiz
+- Zone 1 — La Línea (5 km radius, postcodes 11300, 11315): €25 minimum
+- Zone 2 — Gibraltar (GX11 1AA), San Roque (11316, 11360), Alcaidesa / San Roque Club (11313, 11314), Sotogrande (11310): £30 / €35 minimum
+- Town selection updates the delivery minimum live and carries into checkout
+
+## Menu (EUR, GBP shown in app)
+- Cucumber Kappa Maki — 6 pcs — €6.50 — crisp Persian cucumber, seasoned koshihikari rice, toasted nori
+- Avocado Sesame Maki — 6 pcs — €7.00 — creamy Andalusian avocado, white sesame, subtle yuzu rice vinegar
+- Fresh Salmon Maki — 8 pcs — €9.50 — sashimi-grade Norwegian salmon, fresh wasabi, roasted Ariake nori
+- Tuna Tekka Maki — 8 pcs — €10.50 — wild-caught Strait tuna, chive oil, warm seasoned sushi rice
+- Salmon & Tuna Nigiri Duo — 4 pcs — €11.50 — two salmon & two Strait tuna nigiri brushed with aged nikiri soy
+- Spicy Salmon Dragon Roll — 8 pcs — €13.50 — torched salmon, avocado, cucumber crunch, togarashi chili mayo
+- Sora Sushi Evening Combo — 12 pcs — €19.50 — 4 salmon maki, 4 tuna maki, 4 salmon & tuna nigiri with pickled ginger
+
+## Payment
+- Bizum, Revolut, PayPal, or cash on delivery; GBP pricing shown alongside EUR
+
+## Links
+- Storefront (menu, delivery zones, checkout): https://secret-sushi-kitchen.vercel.app/
+- Behind the Roll (about the kitchen): https://secret-sushi-kitchen.vercel.app/behind-the-roll
+
+Note: live menu items, availability and nightly stock come from the interactive app; this file is a human/LLM-friendly snapshot of the standard menu.
