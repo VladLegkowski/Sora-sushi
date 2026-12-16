@@ -292,11 +292,13 @@ export function EventsPage({
         />
         {/* Same bottom-to-top dark scrim as the main hero so typography stays crisp */}
         <div className="absolute inset-x-0 bottom-0 h-4/5 bg-gradient-to-t from-[#1E1916] via-[#1E1916]/55 to-transparent" />
+        <div
+          className="absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success-container/90 text-on-success-container font-label text-[11px] md:text-[12px] font-semibold backdrop-blur-sm"
+        >
+          <span className="w-2 h-2 rounded-full shrink-0 bg-success" aria-hidden="true" />
+          Now Booking 2026/2027 Private Dates
+        </div>
         <div className="relative z-10 p-4 md:p-8 flex flex-col gap-2 md:gap-2.5">
-          <span className="inline-flex self-start items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-container/90 text-on-primary-container backdrop-blur-sm font-label text-[11px] md:text-[12px] font-semibold">
-            <span className="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true" />
-            Now Booking 2026/2027 Private Dates
-          </span>
           <h1 className="font-headline text-[28px] leading-[32px] md:text-[40px] md:leading-[44px] tracking-[-0.5px] text-on-surface text-balance">
             Private Sushi Chef, At Your Table
           </h1>
