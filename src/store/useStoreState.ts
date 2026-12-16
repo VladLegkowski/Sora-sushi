@@ -240,7 +240,8 @@ export function useStoreState() {
   const adminUnlocked = verifiedPin !== null;
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundPreference());
   const [newOrderAlertCount, setNewOrderAlertCount] = useState(0);
-  const [newOrderAlertSummary, setNewOrderAlertSummary] = useState<string | null>(null);
+  // Batched one-line summaries of the freshest new orders (last 5 kept).
+  const [newOrderAlertSummaries, setNewOrderAlertSummaries] = useState<string[]>([]);
   // Order IDs seen since the admin panel was unlocked. First fetch after
   // unlock seeds this silently; later IDs are "new" and fire the chime.
   const seenOrderIdsRef = useRef<Set<string> | null>(null);
@@ -406,7 +407,7 @@ export function useStoreState() {
 
   const dismissNewOrderAlert = useCallback(() => {
     setNewOrderAlertCount(0);
-    setNewOrderAlertSummary(null);
+    setNewOrderAlertSummaries([]);
   }, []);
 
   const [orderRef, setOrderRef] = useState(() => randomOrderRef());
@@ -963,8 +964,11 @@ export function useStoreState() {
     if (fresh.length === 0) return;
     for (const o of fresh) seen.add(o.id);
     setNewOrderAlertCount((count) => count + fresh.length);
-    setNewOrderAlertSummary(
-      fresh[0] ? `${fresh[0].customerName} · ${fresh[0].itemsSummary}` : null
+    setNewOrderAlertSummaries((prev) =>
+      [
+        ...prev,
+        ...fresh.map((o) => `${o.customerName} · ${o.itemsSummary}`),
+      ].slice(-5)
     );
     if (soundEnabledRef.current) playNewOrderChime();
   }, []);
@@ -1088,7 +1092,7 @@ export function useStoreState() {
     soundEnabled,
     toggleSound,
     newOrderAlertCount,
-    newOrderAlertSummary,
+    newOrderAlertSummaries,
     dismissNewOrderAlert,
     updateSettings,
     toggleStoreOpen,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLockBodyScroll } from '../utils/useLockBodyScroll';
 import {
   ArrowLeftRight,
   Ban,
@@ -168,6 +169,9 @@ export function CartDrawer({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
+
+  // Prevent the page behind the drawer from scrolling while it is open.
+  useLockBodyScroll(open);
 
   // If an item in the cart was 86'd (or deleted) while the drawer was open,
   // drop it from the cart and show a brief notice.
@@ -549,7 +553,7 @@ export function CartDrawer({
         }`}
       >
         {/* Drawer Header */}
-        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 py-3 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 h-[60px] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-primary" aria-hidden="true" />
             <h2 className="font-headline text-[18px] leading-[24px] text-on-surface">

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   CheckCircle2,
   MapPin,
   Pencil,
@@ -23,7 +24,7 @@ import {
   buildWhatsAppUrl,
   orderTotalDisplay,
 } from '../utils/whatsapp';
-import { playNewOrderChime, unlockAudioContext } from '../utils/notificationSound';
+import { installAudioUnlockListeners, playNewOrderChime, unlockAudioContext } from '../utils/notificationSound';
 
 interface AdminPanelProps {
   settings: StoreSettings;
@@ -36,7 +37,7 @@ interface AdminPanelProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   newOrderAlertCount: number;
-  newOrderAlertSummary: string | null;
+  newOrderAlertSummaries: string[];
   onDismissNewOrderAlert: () => void;
   menuItems: MenuItem[];
   onUpsertMenuItem: (item: MenuItem) => void;
@@ -45,6 +46,39 @@ interface AdminPanelProps {
 }
 
 const ACTIVE_STATUSES: OrderStatus[] = ['pending', 'accepted', 'out_for_delivery'];
+
+// Orders explicitly closed out by the owner live here so the Active queue
+// never shuffles on its own — not even across page refreshes.
+const ARCHIVED_IDS_KEY = 'sora_archived_order_ids';
+// Orders whose final IG-tag / thank-you WhatsApp message was already sent.
+const IG_SENT_IDS_KEY = 'sora_ig_sent_ids';
+// Unarchived closed orders stay in the Active tab for this long after creation.
+const CLOSED_RETENTION_MS = 12 * 60 * 60 * 1000;
+
+function readStoredIdSet(key: string): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return new Set(Array.isArray(parsed) ? (parsed as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeStoredIdSet(key: string, ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify([...ids]));
+  } catch {
+    // Storage unavailable (private mode etc.) — archiving just won't persist.
+  }
+}
+
+const STAGE_STEPS: { status: OrderStatus; label: string }[] = [
+  { status: 'pending', label: '1. New' },
+  { status: 'accepted', label: '2. Rolling' },
+  { status: 'out_for_delivery', label: '3. On the Way' },
+  { status: 'fulfilled', label: '4. Fulfilled' },
+];
 
 const STATUS_PILL: Record<OrderStatus, { label: string; className: string }> = {
   pending: { label: 'New', className: 'bg-secondary-container text-on-secondary-container' },
@@ -86,6 +120,63 @@ function RejectButton({
     >
       {confirming ? 'Confirm Reject?' : 'Reject (WA)'}
     </button>
+  );
+}
+
+// Interactive 4-stage stepper: clicking any segment moves the order forward
+// OR backward immediately. No WhatsApp popup is fired from the stepper —
+// sending the customer notice is a separate, deliberate button in the footer.
+function StageStepper({
+  order,
+  onSetOrderStatus,
+}: {
+  order: Order;
+  onSetOrderStatus: AdminPanelProps['onSetOrderStatus'];
+}) {
+  const currentIdx = STAGE_STEPS.findIndex((s) => s.status === order.status);
+  return (
+    <div
+      className="grid grid-cols-4 gap-1"
+      role="group"
+      aria-label={`Order ${order.id} delivery stage stepper`}
+    >
+      {STAGE_STEPS.map((stage, idx) => {
+        const isCurrent = idx === currentIdx;
+        const isPast = currentIdx >= 0 && idx < currentIdx;
+        const paymentLocked =
+          !order.isPaid &&
+          order.paymentMethod !== 'cash' &&
+          (stage.status === 'out_for_delivery' || stage.status === 'fulfilled');
+        const base =
+          'flex-1 rounded-[8px] px-1 py-2 font-label text-[11px] leading-tight transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary';
+        const stateClass = isCurrent
+          ? 'bg-primary text-on-primary font-semibold'
+          : isPast
+            ? 'bg-success-container text-on-success-container font-medium hover:opacity-90'
+            : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container';
+        return (
+          <button
+            key={stage.status}
+            type="button"
+            disabled={paymentLocked}
+            title={paymentLocked ? 'Confirm payment first' : `Move to ${stage.label}`}
+            aria-pressed={isCurrent}
+            aria-label={
+              paymentLocked
+                ? `${stage.label} (locked until payment confirmed)`
+                : `Set order ${order.id} to stage ${stage.label}`
+            }
+            onClick={() => onSetOrderStatus(order.id, stage.status)}
+            className={`${base} ${stateClass} inline-flex items-center justify-center gap-1 ${
+              paymentLocked ? 'cursor-not-allowed opacity-60' : ''
+            }`}
+          >
+            {isPast && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            <span>{stage.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -150,7 +241,7 @@ export function AdminPanel({
   soundEnabled,
   onToggleSound,
   newOrderAlertCount,
-  newOrderAlertSummary,
+  newOrderAlertSummaries,
   onDismissNewOrderAlert,
   menuItems,
   onUpsertMenuItem,
@@ -168,10 +259,73 @@ export function AdminPanel({
   const [menuSavedNotice, setMenuSavedNotice] = useState(false);
   const [queueView, setQueueView] = useState<'active' | 'history'>('active');
   const [rejectConfirmId, setRejectConfirmId] = useState<string | null>(null);
-  // Ticks once a minute so relative age badges stay fresh.
-  const [nowTs, setNowTs] = useState(() => Date.now());
+  // Orders the owner explicitly archived to the Completed/Rejected tab.
+  // Fulfilled/rejected orders stay visible in the Active tab until archived.
+  const [archivedOrderIds, setArchivedOrderIds] = useState<Set<string>>(() =>
+    readStoredIdSet(ARCHIVED_IDS_KEY)
+  );
+  // Orders whose final IG-tag / thank-you message was already sent.
+  const [igSentIds, setIgSentIds] = useState<Set<string>>(() =>
+    readStoredIdSet(IG_SENT_IDS_KEY)
+  );
 
   useEffect(() => {
+    writeStoredIdSet(ARCHIVED_IDS_KEY, archivedOrderIds);
+  }, [archivedOrderIds]);
+
+  useEffect(() => {
+    writeStoredIdSet(IG_SENT_IDS_KEY, igSentIds);
+  }, [igSentIds]);
+
+  // Ticks once a minute so relative age badges stay fresh.
+  const [nowTs, setNowTs] = useState(() => Date.now());
+  // Last user interaction, used to only auto-dismiss the new-order alert
+  // while the owner is actually at the screen.
+  const lastActivityRef = useRef(Date.now());
+
+  useEffect(() => {
+    const markActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+    window.addEventListener('pointerdown', markActivity);
+    window.addEventListener('pointermove', markActivity);
+    window.addEventListener('keydown', markActivity);
+    window.addEventListener('wheel', markActivity, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('pointermove', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      window.removeEventListener('wheel', markActivity);
+    };
+  }, []);
+
+  // Auto-dismiss the new-order banner 5s after it (re)appears — but only
+  // while the user is active (activity within the last 10s). If they stepped
+  // away, the banner stays so the alert isn't missed, and dismisses on the
+  // next 5s check after they return.
+  useEffect(() => {
+    if (newOrderAlertCount === 0) return;
+    let cancelled = false;
+    let timer = 0;
+    const check = () => {
+      if (cancelled) return;
+      if (Date.now() - lastActivityRef.current < 10000) {
+        onDismissNewOrderAlert();
+        return;
+      }
+      timer = window.setTimeout(check, 5000);
+    };
+    timer = window.setTimeout(check, 5000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [newOrderAlertCount, onDismissNewOrderAlert]);
+
+  useEffect(() => {
+    // Unlock audio on the first gesture (Safari keeps the context suspended
+    // otherwise, e.g. when the session PIN restored the panel after refresh).
+    installAudioUnlockListeners();
     const interval = window.setInterval(() => setNowTs(Date.now()), 60000);
     return () => window.clearInterval(interval);
   }, []);
@@ -197,11 +351,27 @@ export function AdminPanel({
     onToggleSound();
   };
 
+  const isClosedOrder = (o: Order) =>
+    o.status === 'fulfilled' || o.status === 'rejected';
+
+  const isRecent = (o: Order) =>
+    Date.now() - new Date(o.createdAt).getTime() < CLOSED_RETENTION_MS;
+
   const activeOrders = orders
-    .filter((o) => ACTIVE_STATUSES.includes(o.status))
+    .filter(
+      (o) =>
+        ACTIVE_STATUSES.includes(o.status) ||
+        (isClosedOrder(o) &&
+          !archivedOrderIds.has(o.id) &&
+          isRecent(o))
+    )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const historyOrders = orders
-    .filter((o) => o.status === 'fulfilled' || o.status === 'rejected')
+    .filter(
+      (o) =>
+        isClosedOrder(o) &&
+        (archivedOrderIds.has(o.id) || !isRecent(o))
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const fulfilledTotalEur = historyOrders
     .filter((o) => o.status === 'fulfilled')
@@ -316,6 +486,8 @@ export function AdminPanel({
     }
   };
 
+  // Forward actions combine the status move AND the WhatsApp notice in one tap.
+  // The stepper bar stays silent for backward/manual adjustments.
   const handleAccept = (order: Order) => {
     onSetOrderStatus(order.id, 'accepted');
     handleWhatsApp(
@@ -323,6 +495,56 @@ export function AdminPanel({
       buildAcceptanceMessage(order),
       `WhatsApp acceptance opened for ${order.customerName} (#${order.id})`
     );
+  };
+
+  const handleOutForDelivery = (order: Order) => {
+    onSetOrderStatus(order.id, 'out_for_delivery');
+    handleWhatsApp(
+      order,
+      buildOutForDeliveryMessage(order),
+      `WhatsApp delivery notice opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  const handleFulfilledWithWA = (order: Order) => {
+    onSetOrderStatus(order.id, 'fulfilled');
+    setIgSentIds((prev) => new Set(prev).add(order.id));
+    handleWhatsApp(
+      order,
+      buildFulfilledMessage(order),
+      `WhatsApp thank-you note opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  // Send the thank-you / IG-tag note for an already fulfilled order without
+  // touching its status.
+  const handleSendThankYou = (order: Order) => {
+    if (order.status !== 'fulfilled') return;
+    setIgSentIds((prev) => new Set(prev).add(order.id));
+    handleWhatsApp(
+      order,
+      buildFulfilledMessage(order),
+      `WhatsApp thank-you note opened for ${order.customerName} (#${order.id})`
+    );
+  };
+
+  // Archive a closed order into the Completed/Rejected tab — only on explicit
+  // click, never automatically when the status flips to fulfilled/rejected.
+  const handleArchiveOrder = (orderId: string) => {
+    setArchivedOrderIds((prev) => {
+      const next = new Set(prev);
+      next.add(orderId);
+      return next;
+    });
+  };
+
+  const handleReopenOrder = (order: Order) => {
+    setArchivedOrderIds((prev) => {
+      const next = new Set(prev);
+      next.delete(order.id);
+      return next;
+    });
+    onSetOrderStatus(order.id, 'accepted');
   };
 
   const handleRejectTap = (order: Order) => {
@@ -343,24 +565,6 @@ export function AdminPanel({
     );
   };
 
-  const handleOutForDelivery = (order: Order) => {
-    onSetOrderStatus(order.id, 'out_for_delivery');
-    handleWhatsApp(
-      order,
-      buildOutForDeliveryMessage(order),
-      `WhatsApp delivery notice opened for ${order.customerName} (#${order.id})`
-    );
-  };
-
-  const handleFulfilled = (order: Order) => {
-    onSetOrderStatus(order.id, 'fulfilled');
-    handleWhatsApp(
-      order,
-      buildFulfilledMessage(order),
-      `WhatsApp thank-you note opened for ${order.customerName} (#${order.id})`
-    );
-  };
-
   const handleConfirmPayment = (order: Order) => {
     onMarkOrderPaid(order.id);
     if (order.paymentMethod === 'cash') return;
@@ -372,7 +576,7 @@ export function AdminPanel({
   };
 
   return (
-    <div className="max-w-xl w-full mx-auto px-4 py-6 flex flex-col gap-8">
+    <div className="max-w-4xl w-full mx-auto px-4 py-6 flex flex-col gap-8">
       {/* Sub-header matching Stitch Admin Control Panel */}
       <div className="flex items-center justify-between gap-4 pb-3 border-b border-outline-variant">
         <div>
@@ -462,10 +666,20 @@ export function AdminPanel({
             </span>
             <div className="min-w-0">
               <p className="font-label text-[14px] font-semibold">
-                🔔 New order just arrived!
+                {newOrderAlertCount > 1
+                  ? `${newOrderAlertCount} new orders waiting`
+                  : 'New order just arrived!'}
               </p>
-              {newOrderAlertSummary && (
-                <p className="font-body text-[12px] truncate">{newOrderAlertSummary}</p>
+              {newOrderAlertSummaries.length > 0 && (
+                <p className="font-body text-[12px] truncate">
+                  {[...newOrderAlertSummaries]
+                    .slice(-3)
+                    .reverse()
+                    .join(' · ')}
+                  {newOrderAlertSummaries.length > 3
+                    ? ` · +${newOrderAlertSummaries.length - 3} more`
+                    : ''}
+                </p>
               )}
             </div>
           </div>
@@ -734,11 +948,13 @@ export function AdminPanel({
                       <span className="font-mono text-[12px] font-medium text-primary">
                         #{order.id}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${pill.className}`}
-                      >
-                        {pill.label}
-                      </span>
+                      {!isActive && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${pill.className}`}
+                        >
+                          {pill.label}
+                        </span>
+                      )}
                       <span
                         className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${
                           order.isPaid
@@ -787,8 +1003,10 @@ export function AdminPanel({
                   {order.itemsSummary}
                 </p>
 
-                {isActive && (
+                {queueView === 'active' && isActive && (
                   <footer className="flex flex-col gap-2">
+                    <StageStepper order={order} onSetOrderStatus={onSetOrderStatus} />
+
                     {order.status === 'pending' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button
@@ -796,7 +1014,7 @@ export function AdminPanel({
                           onClick={() => handleAccept(order)}
                           className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
                         >
-                          Accept Order (WA)
+                          Accept &amp; Notify (WA)
                         </button>
                         <RejectButton
                           orderId={order.id}
@@ -808,7 +1026,7 @@ export function AdminPanel({
 
                     {order.status === 'accepted' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {order.isPaid ? (
+                        {order.isPaid || order.paymentMethod === 'cash' ? (
                           <button
                             type="button"
                             onClick={() => handleOutForDelivery(order)}
@@ -838,16 +1056,18 @@ export function AdminPanel({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button
                           type="button"
-                          onClick={() => handleFulfilled(order)}
-                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-success-container text-on-success-container hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                          onClick={() => handleFulfilledWithWA(order)}
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
                         >
-                          Mark Fulfilled &amp; Thank (WA)
+                          Delivered · Ask for IG Tag (WA)
                         </button>
-                        <RejectButton
-                          orderId={order.id}
-                          rejectConfirmId={rejectConfirmId}
-                          onTap={() => handleRejectTap(order)}
-                        />
+                        <button
+                          type="button"
+                          onClick={() => onSetOrderStatus(order.id, 'fulfilled')}
+                          className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150"
+                        >
+                          Mark Delivered (No WA)
+                        </button>
                       </div>
                     )}
 
@@ -855,13 +1075,86 @@ export function AdminPanel({
                       <button
                         type="button"
                         onClick={() => handleConfirmPayment(order)}
-                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150"
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
                       >
                         {order.paymentMethod === 'cash'
-                          ? 'Mark Cash Paid'
+                          ? 'Mark Cash Paid (No WA)'
                           : `Confirm Payment (WA · ${paymentLabel})`}
                       </button>
                     )}
+                  </footer>
+                )}
+
+                {queueView === 'active' && !isActive && (
+                  <footer className="flex flex-col gap-2">
+                    <div
+                      role="status"
+                      className={`rounded-[8px] px-3 py-2 font-label text-[12px] font-semibold ${
+                        order.status === 'fulfilled'
+                          ? 'bg-success-container text-on-success-container'
+                          : 'bg-error-container text-on-error-container'
+                      }`}
+                    >
+                      {order.status === 'fulfilled'
+                        ? 'Order Delivered — ready to close out'
+                        : 'Order Rejected'}
+                    </div>
+
+                    {order.status === 'fulfilled' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendThankYou(order)}
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150"
+                      >
+                        {igSentIds.has(order.id)
+                          ? 'Resend IG Tag (WA)'
+                          : 'Send IG Tag / Thank You (WA)'}
+                      </button>
+                    )}
+
+                    {!order.isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmPayment(order)}
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                      >
+                        {order.paymentMethod === 'cash'
+                          ? 'Mark Cash Paid (No WA)'
+                          : `Confirm Payment (WA · ${paymentLabel})`}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleArchiveOrder(order.id)}
+                      className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-all duration-150"
+                    >
+                      Move to Completed ✓
+                    </button>
+                  </footer>
+                )}
+
+                {queueView !== 'active' && (
+                  <footer className="flex flex-col gap-2">
+                    {order.status === 'fulfilled' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendThankYou(order)}
+                        className="w-full rounded-[8px] px-4 py-2 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150"
+                      >
+                        {igSentIds.has(order.id)
+                          ? 'Resend IG Tag (WA)'
+                          : 'Send Thank You (WA)'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleReopenOrder(order)}
+                      title="Reopen this order back to 2. Rolling without sending a WhatsApp message"
+                      className="self-start rounded-[8px] px-3 py-1.5 font-label text-[11px] font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-150"
+                    >
+                      Reopen to Rolling
+                    </button>
                   </footer>
                 )}
               </article>

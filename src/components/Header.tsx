@@ -78,7 +78,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 py-2.5 md:py-3 flex items-center justify-between gap-2 md:gap-8">
+      <div className="max-w-6xl mx-auto px-4 md:px-6 h-[59px] flex items-center justify-between gap-2 md:gap-8">
         {/* Zone 1: Brand Lockup */}
         <button
           type="button"

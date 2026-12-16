@@ -84,7 +84,7 @@ export function App() {
     soundEnabled,
     toggleSound,
     newOrderAlertCount,
-    newOrderAlertSummary,
+    newOrderAlertSummaries,
     dismissNewOrderAlert,
     updateSettings,
     toggleStoreOpen,
@@ -130,7 +130,7 @@ export function App() {
               soundEnabled={soundEnabled}
               onToggleSound={toggleSound}
               newOrderAlertCount={newOrderAlertCount}
-              newOrderAlertSummary={newOrderAlertSummary}
+              newOrderAlertSummaries={newOrderAlertSummaries}
               onDismissNewOrderAlert={dismissNewOrderAlert}
               menuItems={menuItems}
               onUpsertMenuItem={upsertMenuItem}

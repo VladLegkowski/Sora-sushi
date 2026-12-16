@@ -23,6 +23,27 @@ export function unlockAudioContext() {
   }
 }
 
+let unlockListenersInstalled = false;
+
+// Safari (and iOS) keep a lazily-created AudioContext suspended until
+// resume() is called from a user gesture. If the panel is restored after a
+// refresh via the session PIN, no gesture ever unlocks audio and every chime
+// silently no-ops. These one-time global listeners unlock audio on the first
+// tap or keypress anywhere in the kitchen panel.
+export function installAudioUnlockListeners() {
+  if (unlockListenersInstalled || typeof window === 'undefined') return;
+  unlockListenersInstalled = true;
+  const handler = () => {
+    unlockAudioContext();
+    window.removeEventListener('pointerdown', handler);
+    window.removeEventListener('keydown', handler);
+    window.removeEventListener('touchstart', handler);
+  };
+  window.addEventListener('pointerdown', handler);
+  window.addEventListener('keydown', handler);
+  window.addEventListener('touchstart', handler);
+}
+
 function playNote(
   audioCtx: AudioContext,
   freq: number,

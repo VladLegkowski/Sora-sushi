@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLockBodyScroll } from '../utils/useLockBodyScroll';
 import {
   Check,
   ChefHat,
@@ -134,6 +135,9 @@ export function OrderTrackerDrawer({
     if (open && lookupOpen) inputRef.current?.focus();
   }, [open, lookupOpen]);
 
+  // Prevent the page behind the drawer from scrolling while it is open.
+  useLockBodyScroll(open);
+
   useEffect(() => {
     if (closed) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -206,7 +210,7 @@ export function OrderTrackerDrawer({
         }`}
       >
         {/* Drawer Header */}
-        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 py-3 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 h-[60px] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-amber" aria-hidden="true" />
             <h2 className="font-headline text-[18px] leading-[24px] text-on-surface">
