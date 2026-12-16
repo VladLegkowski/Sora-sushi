@@ -67,6 +67,19 @@ export function App() {
     clearHash();
   };
 
+  // From /events or /behind-the-roll there is no menu section to scroll to,
+  // so a full navigation to the storefront with the #menu hash is needed;
+  // App's hash-change handling scrolls to the menu after the load. On the
+  // storefront the drawer simply closes and scrolls, like the header links.
+  const browseMenuFromCart = () => {
+    setCartDrawerOpen(false);
+    if (isAbout || isEvents) {
+      window.location.href = '/#menu';
+      return;
+    }
+    document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const {
     settings,
     orders,
@@ -218,6 +231,7 @@ export function App() {
       <CartDrawer
         open={cartDrawerOpen}
         onClose={() => setCartDrawerOpen(false)}
+        onBrowseMenu={browseMenuFromCart}
         isOpen={settings.isOpen}
         menuItems={menuItems}
         cart={cart}

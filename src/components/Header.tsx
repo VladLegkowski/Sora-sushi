@@ -105,13 +105,6 @@ export function Header({
           >
             Tonight's Menu
           </button>
-          <button
-            type="button"
-            onClick={() => scrollToSection('zones')}
-            className="hidden md:inline-block font-label text-[13px] font-semibold text-on-surface-variant hover:text-on-surface transition-colors whitespace-nowrap shrink-0"
-          >
-            Delivery Zones
-          </button>
           <a
             href="/events"
             aria-current={isEvents ? 'page' : undefined}

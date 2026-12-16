@@ -41,6 +41,7 @@ import {
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
+  onBrowseMenu: () => void;
   isOpen: boolean;
   menuItems: MenuItem[];
   cart: CartItem[];
@@ -102,6 +103,7 @@ function sameStreetIgnoringNumbers(a: string, b: string): boolean {
 export function CartDrawer({
   open,
   onClose,
+  onBrowseMenu,
   isOpen,
   menuItems,
   cart,
@@ -693,7 +695,7 @@ export function CartDrawer({
                     </p>
                     <button
                       type="button"
-                      onClick={handleClose}
+                      onClick={onBrowseMenu}
                       className="mt-2 px-4 py-2 rounded-[8px] bg-primary text-on-primary font-label text-[12px] font-semibold hover:opacity-90"
                     >
                       Browse Menu

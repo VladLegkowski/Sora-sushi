@@ -74,6 +74,16 @@ export function AboutPage() {
             Salmon Maki to our torched Spicy Salmon Dragon Roll, with people who
             appreciate real craft.
           </p>
+          <p>
+            And it doesn’t stop at the menu — I host private events of all
+            kinds, from birthdays and anniversaries to office nights.{' '}
+            <a
+              href="/events"
+              className="text-secondary font-semibold underline decoration-secondary/60 underline-offset-4 hover:decoration-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded whitespace-nowrap"
+            >
+              Plan your private event →
+            </a>
+          </p>
         </blockquote>
       </section>
 
