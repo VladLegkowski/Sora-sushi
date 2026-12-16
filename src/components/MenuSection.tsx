@@ -85,15 +85,15 @@ export function MenuSection({ isOpen, menuItems, cart, onAddToCart, onAdjustQty 
           return (
             <article
               key={item.id}
-              className={`h-full rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col transition-all duration-200 hover:border-outline hover:-translate-y-0.5 ${
+              className={`rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-col transition-all duration-200 hover:border-outline hover:-translate-y-0.5 ${
                 soldOut ? 'opacity-75' : ''
               }`}
             >
-              <div className="relative h-56 w-full bg-surface-container-low">
+              <div className="relative w-full shrink-0 aspect-[4/3] bg-surface-container-low">
                 <SushiImage
                   src={item.imageUrl}
                   alt={item.name}
-                  className="w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-deep-charcoal/70 backdrop-blur-sm text-on-surface font-label text-[11px] font-semibold border border-outline-variant/60 tabular-nums">
                   {item.pieces} pcs
