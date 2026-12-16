@@ -32,6 +32,20 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
       {/* Bottom-to-top vignette: pixel-art night sky stays clean at the top,
           typography sits crisply at the bottom. */}
       <div className="absolute inset-0 bg-gradient-to-t from-[#1E1916] via-[#1E1916]/55 to-transparent" />
+      <div
+        role="status"
+        className={`absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-[12px] font-semibold backdrop-blur-sm transition-colors duration-150 ${
+          isOpen
+            ? 'bg-success-container/90 text-on-success-container'
+            : 'bg-error-container/90 text-on-error-container'
+        }`}
+      >
+        <span
+          className={`w-2 h-2 rounded-full shrink-0 ${isOpen ? 'bg-success' : 'bg-error'}`}
+          aria-hidden="true"
+        />
+        {isOpen ? "Open for Tonight's Batch" : 'Sold Out · Back Tomorrow'}
+      </div>
       <div className="relative z-10 p-5 md:p-8 flex flex-col gap-2.5">
         <span className="inline-flex self-start px-3 py-1 rounded-full bg-primary text-on-primary font-label text-[11px] font-semibold tracking-[0.3px]">
           {isOpen

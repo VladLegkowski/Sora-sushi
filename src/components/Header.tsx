@@ -7,7 +7,6 @@ interface HeaderProps {
   activeView: ActiveView;
   isAbout?: boolean;
   onChangeView: (view: ActiveView) => void;
-  isOpen: boolean;
   cartCount: number;
   onOpenCart: () => void;
   trackedOrderStatus: TrackedOrderStatus | null;
@@ -47,7 +46,6 @@ export function Header({
   activeView,
   isAbout = false,
   onChangeView,
-  isOpen,
   cartCount,
   onOpenCart,
   trackedOrderStatus,
@@ -125,27 +123,8 @@ export function Header({
           </a>
         </nav>
 
-        {/* Zone 3: Status, Order Tracker & Primary Cart Action */}
+        {/* Zone 3: Order Tracker & Primary Cart Action */}
         <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
-          <div
-            role="status"
-            className={`inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full font-label text-[12px] font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 ${
-              isOpen
-                ? 'bg-success-container text-on-success-container'
-                : 'bg-error-container text-on-error-container'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${isOpen ? 'bg-success' : 'bg-error'}`}
-              aria-hidden="true"
-            />
-            <span className="hidden lg:inline">
-              {isOpen ? "Open for Tonight's Batch" : 'Sold Out - Back Tomorrow'}
-            </span>
-            <span className="hidden sm:inline lg:hidden">{isOpen ? 'Open' : 'Closed'}</span>
-            <span className="sm:hidden">{isOpen ? 'Open' : 'Closed'}</span>
-          </div>
-
           {/* Live order tracker pill — always present; glows when tracking */}
           <button
             type="button"

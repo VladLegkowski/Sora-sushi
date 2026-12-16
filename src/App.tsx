@@ -109,7 +109,6 @@ export function App() {
         onChangeView={(view) => {
           if (view === 'storefront') exitKitchen();
         }}
-        isOpen={settings.isOpen}
         cartCount={cartCount}
         onOpenCart={() => setCartDrawerOpen(true)}
         trackedOrderStatus={trackedOrderStatus}
