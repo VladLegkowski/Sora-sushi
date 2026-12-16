@@ -456,8 +456,15 @@ export function useStoreState() {
     return () => window.removeEventListener('storage', handleStorage);
   }, [useDb]);
 
+  // True once the real open/closed status has arrived (Supabase row applied).
+  // Fallback mode reads settings synchronously from localStorage, so it is
+  // ready immediately. Gate the hero status pill on this to stop the
+  // Open→Sold Out flicker on first render / refresh when the kitchen is closed.
+  const [settingsLoaded, setSettingsLoaded] = useState(() => !useDb);
+
   const applySettingsRow = useCallback((row: Partial<DbSettingsRow> | null) => {
     if (!row) return;
+    setSettingsLoaded(true);
     setSettings({
       isOpen: rawIsOpen(row.is_open),
       zone1MinEur: finiteOrDefault(
@@ -1252,6 +1259,7 @@ export function useStoreState() {
 
   return {
     settings,
+    settingsLoaded,
     orders,
     eventInquiries,
     submitEventInquiry,

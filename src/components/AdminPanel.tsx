@@ -37,6 +37,9 @@ import { installAudioUnlockListeners, playNewOrderChime, unlockAudioContext } fr
 
 interface AdminPanelProps {
   settings: StoreSettings;
+  /** True once the real settings row has loaded — gates the Master Store
+   * Toggle so the default `isOpen` value never flashes before it arrives. */
+  settingsLoaded: boolean;
   orders: Order[];
   eventInquiries: EventInquiry[];
   onSetEventInquiryStatus: (inquiryId: string, status: EventInquiryStatus) => void;
@@ -243,6 +246,7 @@ function slugify(name: string): string {
 
 export function AdminPanel({
   settings,
+  settingsLoaded,
   orders,
   eventInquiries,
   onSetEventInquiryStatus,
@@ -735,15 +739,21 @@ export function AdminPanel({
       <section aria-labelledby="master-toggle-heading">
         <div
           className={`rounded-2xl border p-5 flex items-center justify-between gap-4 transition-colors duration-150 ${
-            settings.isOpen
-              ? 'bg-success-container border-primary/30'
-              : 'bg-error-container border-error/30'
+            !settingsLoaded
+              ? 'bg-surface-container-lowest border-outline-variant'
+              : settings.isOpen
+                ? 'bg-success-container border-primary/30'
+                : 'bg-error-container border-error/30'
           }`}
         >
           <div className="flex flex-col gap-1">
             <span
               className={`font-label text-[11px] font-semibold uppercase tracking-wider ${
-                settings.isOpen ? 'text-on-success-container' : 'text-on-error-container'
+                !settingsLoaded
+                  ? 'text-on-surface-variant'
+                  : settings.isOpen
+                    ? 'text-on-success-container'
+                    : 'text-on-error-container'
               }`}
             >
               Master Store Toggle
@@ -751,37 +761,58 @@ export function AdminPanel({
             <h2
               id="master-toggle-heading"
               className={`font-headline text-[22px] leading-[28px] ${
-                settings.isOpen ? 'text-on-success-container' : 'text-on-error-container'
+                !settingsLoaded
+                  ? 'text-on-surface-variant'
+                  : settings.isOpen
+                    ? 'text-on-success-container'
+                    : 'text-on-error-container'
               }`}
             >
-              {settings.isOpen ? 'Open for Orders' : 'Orders Paused'}
+              {!settingsLoaded
+                ? 'Checking status…'
+                : settings.isOpen
+                  ? 'Open for Orders'
+                  : 'Orders Paused'}
             </h2>
             <p
               className={`font-body text-[13px] ${
-                settings.isOpen ? 'text-on-success-container' : 'text-on-error-container'
+                !settingsLoaded
+                  ? 'text-on-surface-variant'
+                  : settings.isOpen
+                    ? 'text-on-success-container'
+                    : 'text-on-error-container'
               }`}
             >
-              {settings.isOpen
-                ? "Storefront shows: Open for Tonight's Batch"
-                : 'Storefront shows: Sold Out - Back Soon'}
+              {!settingsLoaded
+                ? 'Syncing the live storefront state…'
+                : settings.isOpen
+                  ? "Storefront shows: Open for Tonight's Batch"
+                  : 'Storefront shows: Sold Out - Back Soon'}
             </p>
           </div>
 
           <button
             type="button"
             role="switch"
-            aria-checked={settings.isOpen}
+            aria-checked={settingsLoaded ? settings.isOpen : undefined}
             aria-label="Master Store Toggle Open or Pause Orders"
+            disabled={!settingsLoaded}
             onClick={onToggleStoreOpen}
-            className={`relative inline-flex h-10 w-[72px] shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary ${
-              settings.isOpen ? 'bg-primary' : 'bg-error'
+            className={`relative inline-flex h-10 w-[72px] shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary disabled:cursor-wait ${
+              !settingsLoaded
+                ? 'bg-surface-container'
+                : settings.isOpen
+                  ? 'bg-primary'
+                  : 'bg-error'
             }`}
           >
             <span
               className={`inline-block h-8 w-8 rounded-full transition-transform duration-150 ${
-                settings.isOpen
-                  ? 'translate-x-8 bg-on-primary'
-                  : 'translate-x-0 bg-on-error'
+                !settingsLoaded
+                  ? 'translate-x-0 bg-on-surface-variant'
+                  : settings.isOpen
+                    ? 'translate-x-8 bg-on-primary'
+                    : 'translate-x-0 bg-on-error'
               }`}
             />
           </button>

@@ -82,6 +82,7 @@ export function App() {
 
   const {
     settings,
+    settingsLoaded,
     orders,
     cart,
     menuItems,
@@ -142,6 +143,7 @@ export function App() {
           <main className="flex-1">
             <AdminPanel
               settings={settings}
+              settingsLoaded={settingsLoaded}
               orders={orders}
               eventInquiries={eventInquiries}
               onSetEventInquiryStatus={setEventInquiryStatus}
@@ -175,7 +177,7 @@ export function App() {
       ) : (
         <>
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 md:py-6 flex flex-col gap-8">
-            <HeroSection isOpen={settings.isOpen} />
+            <HeroSection isOpen={settings.isOpen} statusLoaded={settingsLoaded} />
 
             <DeliveryZoneMapCard
               zoneSource={zoneSource}

@@ -6,9 +6,12 @@ import { HeroAmbienceToggle } from './HeroAmbienceToggle';
 
 interface HeroSectionProps {
   isOpen: boolean;
+  /** True once the real open/closed status has loaded — hides the pill until
+   * then so a closed kitchen never flashes "Open" on first render. */
+  statusLoaded: boolean;
 }
 
-export function HeroSection({ isOpen }: HeroSectionProps) {
+export function HeroSection({ isOpen, statusLoaded }: HeroSectionProps) {
   const [animated, setAnimated] = useState(false);
 
   const scrollToMenu = () => {
@@ -32,20 +35,22 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
       {/* Bottom-to-top vignette: pixel-art night sky and the chef's counter
           stay clean; typography sits crisply at the bottom. */}
       <div className="absolute inset-x-0 bottom-0 h-4/5 bg-gradient-to-t from-[#1E1916] via-[#1E1916]/55 to-transparent" />
-      <div
-        role="status"
-        className={`absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-[11px] md:text-[12px] font-semibold backdrop-blur-sm transition-colors duration-150 ${
-          isOpen
-            ? 'bg-success-container/90 text-on-success-container'
-            : 'bg-error-container/90 text-on-error-container'
-        }`}
-      >
-        <span
-          className={`w-2 h-2 rounded-full shrink-0 ${isOpen ? 'bg-success' : 'bg-error'}`}
-          aria-hidden="true"
-        />
-        {isOpen ? 'Open · Evening Batch 19:00–23:00' : 'Sold Out · Back Soon'}
-      </div>
+      {statusLoaded && (
+        <div
+          role="status"
+          className={`absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-[11px] md:text-[12px] font-semibold backdrop-blur-sm transition-colors duration-150 ${
+            isOpen
+              ? 'bg-success-container/90 text-on-success-container'
+              : 'bg-error-container/90 text-on-error-container'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${isOpen ? 'bg-success' : 'bg-error'}`}
+            aria-hidden="true"
+          />
+          {isOpen ? 'Open · Evening Batch 19:00–23:00' : 'Sold Out · Back Soon'}
+        </div>
+      )}
       <div className="relative z-10 p-4 md:p-8 flex flex-col gap-2 md:gap-2.5">
         <h1 className="font-headline text-[28px] leading-[32px] md:text-[40px] md:leading-[44px] tracking-[-0.5px] text-on-surface text-balance">
           Artisan Sushi, Rolled to Order
