@@ -6,6 +6,7 @@ import { DeliveryZoneMapCard } from './components/DeliveryZoneMapCard';
 import { ActiveView, Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
+import { OrderTrackerBanner } from './components/OrderTrackerBanner';
 import { PinGate } from './components/PinGate';
 import { useStoreState } from './store/useStoreState';
 
@@ -93,6 +94,9 @@ export function App() {
     submitOrder,
     setOrderStatus,
     markOrderPaid,
+    trackedOrderStatus,
+    refreshTrackedOrder,
+    clearTrackedOrder,
   } = useStoreState();
 
   return (
@@ -140,6 +144,15 @@ export function App() {
       ) : (
         <>
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 md:py-6 flex flex-col gap-8">
+            {trackedOrderStatus && (
+              <OrderTrackerBanner
+                tracked={trackedOrderStatus}
+                onRefresh={() => void refreshTrackedOrder()}
+                onClear={clearTrackedOrder}
+                onTrackOrder={(orderId) => void refreshTrackedOrder(orderId)}
+              />
+            )}
+
             <section
               id="zones"
               className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"

@@ -28,6 +28,7 @@ import {
   OrderStatus,
   PaymentMethodId,
   StoreSettings,
+  TrackedOrderStatus,
 } from '../types';
 
 const STORAGE_KEYS = {
@@ -36,11 +37,22 @@ const STORAGE_KEYS = {
   cart: 'secret_kitchen_cart_v1',
   address: 'secret_kitchen_address_v1',
   menu: 'secret_kitchen_menu_v1',
+  trackedOrder: 'secret_kitchen_active_order_v1',
 };
 
 const ADMIN_PIN_SESSION_KEY = 'secret_admin_pin';
 // Fallback-only dev PIN. Never consulted when Supabase env vars are configured.
 const DEV_ADMIN_PIN = '2468';
+
+// A tracked order stops being polled/cleared 12h after it was placed —
+// after that it belongs to last night's archive, not the live board.
+const TRACKED_ORDER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+const ACTIVE_TRACKED_STATUSES: OrderStatus[] = [
+  'pending',
+  'accepted',
+  'out_for_delivery',
+];
 
 const DEFAULT_SETTINGS: StoreSettings = {
   isOpen: true,
@@ -174,6 +186,28 @@ function sanitizeOrders(value: unknown): Order[] {
 import { detectTownFromAddress } from '../utils/geocoding';
 export { detectTownFromAddress };
 
+// get_order_status may return a single JSON row (object) or a one-row array;
+// column names are snake_case like the orders table. Coerce to TrackedOrderStatus.
+function rpcRowToTrackedStatus(row: unknown, fallbackId: string): TrackedOrderStatus | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const raw = row as Record<string, unknown>;
+  const rawStatus = typeof raw.status === 'string' ? raw.status : '';
+  const status: OrderStatus =
+    rawStatus === 'verified'
+      ? 'fulfilled'
+      : (['pending', 'accepted', 'out_for_delivery', 'fulfilled', 'rejected'] as string[]).includes(rawStatus)
+        ? (rawStatus as OrderStatus)
+        : 'pending';
+  const createdAt = raw.created_at ?? raw.createdAt;
+  if (typeof createdAt !== 'string' || createdAt === '') return null;
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : fallbackId,
+    status,
+    isPaid: raw.is_paid === true || raw.isPaid === true,
+    createdAt,
+  };
+}
+
 export function townZone(town: DeliveryTownId | null): DeliveryZoneId {
   if (!town) return 1;
   return DELIVERY_TOWNS.find((t) => t.id === town)?.zone ?? 1;
@@ -213,6 +247,123 @@ export function useStoreState() {
   // Mirror of the orders list for synchronous guards inside callbacks.
   const ordersRef = useRef(orders);
   ordersRef.current = orders;
+
+  // Last order reference placed on this device — the customer's "track my
+  // order" handle. Persisted so returning visitors see their live progress.
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(() => {
+    const stored = readStorage<string | null>(STORAGE_KEYS.trackedOrder, null);
+    return typeof stored === 'string' && stored.trim() !== '' ? stored : null;
+  });
+  const [trackedOrderStatus, setTrackedOrderStatus] = useState<TrackedOrderStatus | null>(null);
+  const activeOrderIdRef = useRef(activeOrderId);
+  activeOrderIdRef.current = activeOrderId;
+
+  const persistTrackedOrderId = useCallback((id: string | null) => {
+    activeOrderIdRef.current = id;
+    setActiveOrderId(id);
+    writeStorage(STORAGE_KEYS.trackedOrder, id);
+    if (id === null) setTrackedOrderStatus(null);
+  }, []);
+
+  const clearTrackedOrder = useCallback(() => {
+    persistTrackedOrderId(null);
+  }, [persistTrackedOrderId]);
+
+  const refreshTrackedOrder = useCallback(
+    async (orderId?: string) => {
+      const targetId = orderId ?? activeOrderIdRef.current;
+      if (!targetId) return;
+
+      const clearTracking = () => {
+        if (activeOrderIdRef.current !== null) persistTrackedOrderId(null);
+      };
+
+      if (useDb && supabase) {
+        const { data, error } = await supabase.rpc('get_order_status', {
+          p_order_id: targetId,
+        });
+        if (error) return; // Transient failure: keep the last known status.
+        const row = Array.isArray(data) ? (data[0] ?? null) : (data ?? null);
+        const tracked = rpcRowToTrackedStatus(row, targetId);
+        if (tracked === null) {
+          clearTracking();
+          return;
+        }
+        if (Date.now() - new Date(tracked.createdAt).getTime() > TRACKED_ORDER_MAX_AGE_MS) {
+          clearTracking();
+          return;
+        }
+        setTrackedOrderStatus(tracked);
+        return;
+      }
+
+      // Fallback mode: the local orders list is the source of truth.
+      const target = ordersRef.current.find((o) => o.id === targetId);
+      if (!target) {
+        clearTracking();
+        return;
+      }
+      if (Date.now() - new Date(target.createdAt).getTime() > TRACKED_ORDER_MAX_AGE_MS) {
+        clearTracking();
+        return;
+      }
+      setTrackedOrderStatus({
+        id: target.id,
+        status: target.status,
+        isPaid: target.isPaid,
+        createdAt: target.createdAt,
+      });
+    },
+    [useDb, persistTrackedOrderId]
+  );
+
+  const refreshTrackedOrderRef = useRef(refreshTrackedOrder);
+  refreshTrackedOrderRef.current = refreshTrackedOrder;
+
+  // While an active order is tracked, poll every 15s and resync on focus so
+  // the customer sees status flips within seconds of the kitchen acting.
+  const trackedStatus = trackedOrderStatus?.status ?? null;
+  useEffect(() => {
+    if (!activeOrderId) return;
+    const resync = () => {
+      if (document.visibilityState !== 'visible') return;
+      void refreshTrackedOrderRef.current();
+    };
+    if (!trackedStatus || !ACTIVE_TRACKED_STATUSES.includes(trackedStatus)) return;
+    const interval = window.setInterval(() => {
+      void refreshTrackedOrderRef.current();
+    }, 15000);
+    document.addEventListener('visibilitychange', resync);
+    window.addEventListener('focus', resync);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', resync);
+      window.removeEventListener('focus', resync);
+    };
+  }, [activeOrderId, trackedStatus]);
+
+  // Initial fetch on mount / after a fresh submit (before any status exists).
+  useEffect(() => {
+    if (!activeOrderId) return;
+    if (trackedOrderStatus !== null) return;
+    void refreshTrackedOrderRef.current();
+  }, [activeOrderId, trackedOrderStatus === null]);
+
+  // Fallback mode: local admin actions mutate `orders` synchronously in this
+  // tab, so mirror the tracked order's snapshot immediately (no wait for poll).
+  useEffect(() => {
+    if (useDb) return;
+    const id = activeOrderIdRef.current;
+    if (!id) return;
+    const target = ordersRef.current.find((o) => o.id === id);
+    if (!target) return;
+    setTrackedOrderStatus({
+      id: target.id,
+      status: target.status,
+      isPaid: target.isPaid,
+      createdAt: target.createdAt,
+    });
+  }, [useDb, orders]);
 
   const toggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -658,6 +809,13 @@ export function useStoreState() {
         }
 
         const newOrder = buildOrder(id);
+        persistTrackedOrderId(newOrder.id);
+        setTrackedOrderStatus({
+          id: newOrder.id,
+          status: newOrder.status,
+          isPaid: newOrder.isPaid,
+          createdAt: newOrder.createdAt,
+        });
         setOrderRef(randomOrderRef());
         setCartEmpty();
         return newOrder;
@@ -669,11 +827,18 @@ export function useStoreState() {
         writeStorage(STORAGE_KEYS.orders, updated);
         return updated;
       });
+      persistTrackedOrderId(newOrder.id);
+      setTrackedOrderStatus({
+        id: newOrder.id,
+        status: newOrder.status,
+        isPaid: newOrder.isPaid,
+        createdAt: newOrder.createdAt,
+      });
       setOrderRef(randomOrderRef());
       setCartEmpty();
       return newOrder;
     },
-    [address, cart, useDb, detectedZone, fetchSettingsRow]
+    [address, cart, useDb, detectedZone, fetchSettingsRow, persistTrackedOrderId]
   );
 
   const setOrderStatus = useCallback(
@@ -902,5 +1067,9 @@ export function useStoreState() {
     submitOrder,
     setOrderStatus,
     markOrderPaid,
+    activeOrderId,
+    trackedOrderStatus,
+    refreshTrackedOrder,
+    clearTrackedOrder,
   };
 }

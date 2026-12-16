@@ -82,6 +82,13 @@ export interface Order {
   createdAt: string;
 }
 
+export interface TrackedOrderStatus {
+  id: string;
+  status: OrderStatus;
+  isPaid: boolean;
+  createdAt: string;
+}
+
 export interface StoreSettings {
   isOpen: boolean;
   zone1MinEur: number;
