@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLockBodyScroll } from '../utils/useLockBodyScroll';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   ArrowLeftRight,
   Ban,
@@ -173,7 +173,17 @@ export function CartDrawer({
   }, [open, onClose]);
 
   // Prevent the page behind the drawer from scrolling while it is open.
-  useLockBodyScroll(open);
+  useBodyScrollLock(open);
+
+  // iOS Safari: reset the drawer body's scroll to the top whenever the drawer
+  // opens or transitions to the order-confirmation view, so the header is
+  // always reachable and visible.
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) {
+      bodyScrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, [open, confirmedOrder]);
 
   // If an item in the cart was 86'd (or deleted) while the drawer was open,
   // drop it from the cart and show a brief notice.
@@ -543,19 +553,19 @@ export function CartDrawer({
       inert={drawerClosed}
     >
       <div
-        className={`absolute inset-0 bg-deep-charcoal/50 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-deep-charcoal/50 touch-none transition-opacity duration-300 ease-out ${
           drawerClosed ? 'opacity-0' : 'opacity-100'
         }`}
         onClick={handleClose}
       />
 
       <aside
-        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-full overflow-y-auto shadow-xl transition-transform duration-300 ease-out ${
+        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-[100dvh] max-h-[100dvh] overflow-hidden shadow-xl transition-transform duration-300 ease-out ${
           drawerClosed ? 'translate-x-full' : 'translate-x-0'
         }`}
       >
-        {/* Drawer Header */}
-        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 h-[60px] flex items-center justify-between gap-3 shrink-0">
+        {/* Drawer Header — pinned; top padding keeps content below the notch */}
+        <header className="shrink-0 z-20 bg-surface border-b border-outline-variant px-4 h-[calc(60px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-primary" aria-hidden="true" />
             <h2 className="font-headline text-[18px] leading-[24px] text-on-surface">
@@ -577,7 +587,11 @@ export function CartDrawer({
         </header>
 
         {confirmedOrder ? (
-          <div className="flex-1 p-5 flex flex-col justify-between gap-6">
+          <div
+            ref={bodyScrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
+          >
+            <div className="p-5 flex flex-col justify-between gap-6">
             <div className="flex flex-col gap-4">
               <div className="rounded-xl bg-success-container border border-primary/25 p-5 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -644,10 +658,15 @@ export function CartDrawer({
                 Back to Storefront
               </button>
             </div>
+            </div>
           </div>
         ) : (
           <>
-            <main className="flex-1 p-4 flex flex-col gap-5">
+            <div
+              ref={bodyScrollRef}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
+            >
+              <main className="p-4 flex flex-col gap-5">
               {/* Zone Minimum Progress Bar */}
               <section
                 aria-label="Minimum order progress"
@@ -1068,10 +1087,11 @@ export function CartDrawer({
                   </div>
                 )}
               </section>
-            </main>
+              </main>
+            </div>
 
-            {/* Sticky Checkout Action */}
-            <footer className="sticky bottom-0 z-20 p-4 bg-surface border-t border-outline-variant flex flex-col gap-2">
+            {/* Pinned Checkout Action */}
+            <footer className="shrink-0 z-20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface border-t border-outline-variant flex flex-col gap-2">
               {closedNotice && (
                 <div
                   role="alert"

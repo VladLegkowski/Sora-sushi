@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLockBodyScroll } from '../utils/useLockBodyScroll';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   Check,
   ChefHat,
@@ -136,7 +136,16 @@ export function OrderTrackerDrawer({
   }, [open, lookupOpen]);
 
   // Prevent the page behind the drawer from scrolling while it is open.
-  useLockBodyScroll(open);
+  useBodyScrollLock(open);
+
+  // iOS Safari: reset the drawer body's scroll to the top whenever the drawer
+  // opens or the tracked order changes, so the header is always reachable.
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) {
+      bodyScrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, [open, tracked?.id ?? null]);
 
   useEffect(() => {
     if (closed) return;
@@ -198,19 +207,19 @@ export function OrderTrackerDrawer({
       inert={closed}
     >
       <div
-        className={`absolute inset-0 bg-deep-charcoal/60 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-deep-charcoal/60 touch-none transition-opacity duration-300 ease-out ${
           closed ? 'opacity-0' : 'opacity-100'
         }`}
         onClick={onClose}
       />
 
       <aside
-        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-full overflow-y-auto shadow-xl transition-transform duration-300 ease-out ${
+        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-[100dvh] max-h-[100dvh] overflow-hidden shadow-xl transition-transform duration-300 ease-out ${
           closed ? 'translate-x-full' : 'translate-x-0'
         }`}
       >
-        {/* Drawer Header */}
-        <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-4 h-[60px] flex items-center justify-between gap-3 shrink-0">
+        {/* Drawer Header — pinned; top padding keeps content below the notch */}
+        <header className="shrink-0 z-20 bg-surface border-b border-outline-variant px-4 h-[calc(60px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-amber" aria-hidden="true" />
             <h2 className="font-headline text-[18px] leading-[24px] text-on-surface">
@@ -227,9 +236,13 @@ export function OrderTrackerDrawer({
           </button>
         </header>
 
-        {showLookupView ? (
-          /* ---------- Lookup view ---------- */
-          <div className="flex-1 p-5 md:p-6 flex flex-col gap-4">
+        <div
+          ref={bodyScrollRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
+        >
+          {showLookupView ? (
+            /* ---------- Lookup view ---------- */
+            <div className="p-5 md:p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <h3 className="font-headline text-[20px] leading-[26px] text-on-surface">
                 Track an order
@@ -291,9 +304,9 @@ export function OrderTrackerDrawer({
               </button>
             </div>
           </div>
-        ) : tracked === null ? null : isRejected ? (
-          /* ---------- Rejected view ---------- */
-          <div className="flex-1 p-5 md:p-6 flex flex-col gap-4">
+          ) : tracked === null ? null : isRejected ? (
+            /* ---------- Rejected view ---------- */
+            <div className="p-5 md:p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
               <span className="font-mono text-[15px] font-medium tabular-nums text-on-surface">
                 #{tracked.id}
@@ -333,9 +346,9 @@ export function OrderTrackerDrawer({
               Stop tracking this order
             </button>
           </div>
-        ) : (
-          /* ---------- Active order view ---------- */
-          <div className="flex-1 p-5 md:p-6 flex flex-col gap-5">
+          ) : (
+            /* ---------- Active order view ---------- */
+            <div className="p-5 md:p-6 flex flex-col gap-5">
             {/* Order ID + payment badge + refresh */}
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="font-mono text-[15px] font-medium tabular-nums text-on-surface">
@@ -468,7 +481,8 @@ export function OrderTrackerDrawer({
               </button>
             </div>
           </div>
-        )}
+          )}
+        </div>
       </aside>
     </div>
   );
