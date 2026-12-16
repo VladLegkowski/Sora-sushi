@@ -606,7 +606,7 @@ export function CartDrawer({
                   Order Sent to Secret Sushi Kitchen
                 </h3>
                 <p className="font-body text-[14px] leading-[20px] text-on-success-container/90">
-                  Our kitchen has received your order. Once your {confirmedOrder.paymentMethod.toUpperCase()} payment is verified in the Owner Panel, we will begin rolling your batch.
+                  Our kitchen has received your order. Once your transfer is verified by our kitchen, we will begin rolling your batch.
                 </p>
               </div>
 
@@ -820,7 +820,7 @@ export function CartDrawer({
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Your name (e.g. Elena Ruiz)"
+                    placeholder="Your name (e.g. Sofia Morales)"
                     aria-label="Customer name"
                     className="w-full rounded-[8px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />

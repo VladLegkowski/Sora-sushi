@@ -1,4 +1,5 @@
 import { CartItem, MenuItem, Order, PaymentMethodMeta } from '../types';
+import { KITCHEN_PHONE_DISPLAY } from '../utils/whatsapp';
 
 export const HERO_IMAGE_URL = '/src/assets/images/hero-artisan-sushi.jpeg';
 
@@ -149,7 +150,7 @@ export const PAYMENT_METHODS: PaymentMethodMeta[] = [
     name: 'Bizum',
     subtitle: 'Instant ES',
     transferTitle: 'Send Bizum Transfer To:',
-    handle: '+34 612 489 301',
+    handle: KITCHEN_PHONE_DISPLAY,
   },
   {
     id: 'revolut',

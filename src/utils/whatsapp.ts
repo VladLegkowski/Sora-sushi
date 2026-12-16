@@ -22,9 +22,27 @@ export function buildWhatsAppUrl(rawPhone: string, message: string): string | nu
   return `https://wa.me/${withCountry}?text=${encodeURIComponent(message)}`;
 }
 
-// Kitchen's own WhatsApp number for customer-initiated chats (delivery
-// questions, order issues). Single source of truth — update here if it changes.
-export const KITCHEN_WHATSAPP_NUMBER = '+34 611 234 567';
+// Kitchen's own contact number for customer-initiated chats AND the payment
+// handles shown at checkout. Single source of truth — set VITE_KITCHEN_PHONE
+// in the environment (any format; digits are what matter) or update the
+// fallback here if it changes.
+const KITCHEN_PHONE_RAW =
+  (import.meta.env.VITE_KITCHEN_PHONE as string | undefined)?.trim() ||
+  '+34 611 234 567';
+
+const KITCHEN_PHONE_DIGITS = KITCHEN_PHONE_RAW.replace(/\D/g, '');
+
+export const KITCHEN_WHATSAPP_NUMBER = KITCHEN_PHONE_RAW;
+
+// Human-readable display form for payment instructions (e.g. "+34 611 234 567").
+// Spanish/E.164 11-digit numbers group as country + 3-3-3; anything else is
+// shown as-is with a leading plus.
+export const KITCHEN_PHONE_DISPLAY =
+  KITCHEN_PHONE_DIGITS.length === 11
+    ? `+${KITCHEN_PHONE_DIGITS.slice(0, 2)} ${KITCHEN_PHONE_DIGITS.slice(2, 5)} ${KITCHEN_PHONE_DIGITS.slice(5, 8)} ${KITCHEN_PHONE_DIGITS.slice(8)}`
+    : KITCHEN_PHONE_RAW.startsWith('+')
+      ? KITCHEN_PHONE_RAW
+      : `+${KITCHEN_PHONE_RAW}`;
 
 export function kitchenWhatsAppUrl(message: string): string | null {
   return buildWhatsAppUrl(KITCHEN_WHATSAPP_NUMBER, message);
