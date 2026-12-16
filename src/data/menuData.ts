@@ -2,6 +2,16 @@ import { CartItem, MenuItem, Order, PaymentMethodMeta } from '../types';
 
 export const HERO_IMAGE_URL = '/src/assets/images/hero-artisan-sushi.jpeg';
 
+export const HERO_ANIMATION_URL = '/src/assets/media/hero-kitchen-animation.gif';
+
+export const AMBIENCE_TRACKS = [
+  '/src/assets/media/lukrembo-donut.mp3',
+  '/src/assets/media/lukrembo-rose.mp3',
+  '/src/assets/media/lukrembo-bread.mp3',
+];
+
+export const AMBIENCE_VOLUME = 0.15;
+
 export const EUR_TO_GBP = 0.86;
 
 // Menu item images ship with the project (same pattern as HERO_IMAGE_URL)

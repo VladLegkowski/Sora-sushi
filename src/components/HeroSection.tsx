@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { ArrowRight, ChefHat } from 'lucide-react';
-import { HERO_IMAGE_URL } from '../data/menuData';
+import { HERO_ANIMATION_URL, HERO_IMAGE_URL } from '../data/menuData';
 import { SushiImage } from './SushiImage';
+import { HeroAmbienceToggle } from './HeroAmbienceToggle';
 
 interface HeroSectionProps {
   isOpen: boolean;
 }
 
 export function HeroSection({ isOpen }: HeroSectionProps) {
+  const [animated, setAnimated] = useState(false);
+
   const scrollToMenu = () => {
     document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -17,8 +21,12 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
       className="relative w-full rounded-2xl overflow-hidden border border-outline-variant min-h-[380px] md:min-h-[460px] aspect-[16/9] max-h-[560px] flex flex-col justify-end bg-deep-charcoal"
     >
       <SushiImage
-        src={HERO_IMAGE_URL}
-        alt="Overhead view of fresh salmon and tuna sushi rolls"
+        src={animated ? HERO_ANIMATION_URL : HERO_IMAGE_URL}
+        alt={
+          animated
+            ? 'Animated view of the sushi kitchen at work'
+            : 'Overhead view of fresh salmon and tuna sushi rolls'
+        }
         className="absolute inset-0 w-full h-full object-cover"
       />
       {/* Bottom-to-top vignette: pixel-art night sky stays clean at the top,
@@ -55,6 +63,7 @@ export function HeroSection({ isOpen }: HeroSectionProps) {
           </a>
         </div>
       </div>
+      <HeroAmbienceToggle onChange={setAnimated} />
     </section>
   );
 }
