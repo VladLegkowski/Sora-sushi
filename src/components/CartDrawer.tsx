@@ -1147,7 +1147,7 @@ export function CartDrawer({
                 <Utensils className="w-4 h-4" aria-hidden="true" />
                 <span>
                   {!isOpen
-                    ? 'Kitchen Paused — Back Tomorrow'
+                    ? 'Kitchen Paused — Back Soon'
                     : outOfArea
                       ? 'Outside Delivery Area'
                       : pausedTownBlockMessage !== null

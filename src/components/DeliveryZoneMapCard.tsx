@@ -133,11 +133,13 @@ export function DeliveryZoneMapCard({
       className="w-full rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden"
       aria-label="Delivery zones and minimums"
     >
-      {/* Top bar: town pills + live minimum + coverage map toggle */}
-      <div className="p-3.5 md:p-4 flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {DELIVERY_TOWNS.map((town) => {
+      {/* Top bar: scrollable town pills + live minimum + coverage map toggle.
+          Mobile stacks them in two compact rows (scrollable pills, then the
+          zone minimum / map toggle) so the menu section peeks above the fold;
+          desktop keeps the single justify-between row. */}
+      <div className="p-3.5 md:p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-2.5">
+        <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto no-scrollbar md:overflow-visible">
+          {DELIVERY_TOWNS.map((town) => {
               const isSelected = zoneSource.toLowerCase() === town.full.toLowerCase();
               const isTownPaused = pausedTowns.includes(town.id);
               const notice = townPausedNotice(town.label);
@@ -184,7 +186,7 @@ export function DeliveryZoneMapCard({
                   }}
                   aria-pressed={isSelected}
                   aria-describedby={showTooltip ? `paused-town-tooltip-${town.id}` : undefined}
-                  className={`relative px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  className={`relative px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     isTownPaused
                       ? 'bg-surface-container-low border-outline-variant text-on-surface-variant cursor-not-allowed'
                       : isSelected
@@ -214,7 +216,7 @@ export function DeliveryZoneMapCard({
             })}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between md:justify-end gap-1.5 shrink-0">
             <span
               className={`px-2.5 py-1 rounded-full font-label text-[11px] font-semibold whitespace-nowrap border ${
                 detectedZone === 2
@@ -246,7 +248,6 @@ export function DeliveryZoneMapCard({
             </button>
           </div>
         </div>
-      </div>
 
       {/* Expandable coverage map panel */}
       {mapOpen && (

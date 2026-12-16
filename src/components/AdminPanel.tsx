@@ -727,7 +727,7 @@ export function AdminPanel({
             >
               {settings.isOpen
                 ? "Storefront shows: Open for Tonight's Batch"
-                : 'Storefront shows: Sold Out - Back Tomorrow'}
+                : 'Storefront shows: Sold Out - Back Soon'}
             </p>
           </div>
 

@@ -37,7 +37,7 @@ export function MenuSection({ isOpen, menuItems, cart, onAddToCart, onAdjustQty 
             Tonight's Menu
           </h2>
           <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
-            Hand-rolled to order from 18:30 · Dual EUR / GBP pricing
+            Hand-rolled to order from 19:00 · Dual EUR / GBP pricing
           </p>
         </div>
 

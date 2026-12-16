@@ -163,6 +163,14 @@
   }
 }
 
+/* Hide horizontal scrollbars on mobile scrollable pill rows. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Soft breathing glow for the header's live order-tracker dot. */
 @keyframes tracker-pulse {
   0%,
