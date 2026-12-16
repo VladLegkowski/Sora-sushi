@@ -1,0 +1,11 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "supabase": {
+      "type": "remote",
+      "url": "https://mcp.supabase.com/mcp?project_ref=edeldhpvqltgkfrfwjce",
+      "enabled": true,
+      "timeout": 30000
+    }
+  }
+}

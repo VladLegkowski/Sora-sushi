@@ -107,3 +107,28 @@ export interface StoreSettings {
   zone2MinGbp: number;
   pausedTowns: DeliveryTownId[];
 }
+
+export type EventInquiryStatus = 'new' | 'replied' | 'booked' | 'archived';
+
+export interface EventInquiry {
+  id: string;
+  fullName: string;
+  /** Email address, or WhatsApp number including its dial code. */
+  contact: string;
+  /** Event date as ISO yyyy-mm-dd. */
+  eventDate: string;
+  guests: string;
+  experienceType: string;
+  notes: string;
+  status: EventInquiryStatus;
+  createdAt: string;
+}
+
+export interface EventInquiryDraft {
+  fullName: string;
+  contact: string;
+  eventDate: string;
+  guests: string;
+  experienceType: string;
+  notes: string;
+}

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { AboutPage } from './components/AboutPage';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
 import { DeliveryZoneMapCard } from './components/DeliveryZoneMapCard';
 import { ActiveView, Header } from './components/Header';
+import { EventsPage } from './components/EventsPage';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
 import { OrderTrackerDrawer } from './components/OrderTrackerDrawer';
@@ -15,10 +17,12 @@ function clearHash() {
 }
 
 const ABOUT_PATHS = ['/about', '/behind-the-roll'];
+const EVENTS_PATHS = ['/events'];
 
 export function App() {
   const [isKitchen, setIsKitchen] = useState(() => window.location.hash === '#kitchen');
   const [isAbout, setIsAbout] = useState(() => ABOUT_PATHS.includes(window.location.pathname));
+  const [isEvents, setIsEvents] = useState(() => EVENTS_PATHS.includes(window.location.pathname));
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
 
@@ -45,6 +49,7 @@ export function App() {
     };
     const handlePopState = () => {
       setIsAbout(ABOUT_PATHS.includes(window.location.pathname));
+      setIsEvents(EVENTS_PATHS.includes(window.location.pathname));
     };
     scrollToMenu();
     window.addEventListener('hashchange', handleHashChange);
@@ -99,6 +104,9 @@ export function App() {
     trackedOrderSnapshot,
     refreshTrackedOrder,
     clearTrackedOrder,
+    eventInquiries,
+    submitEventInquiry,
+    setEventInquiryStatus,
   } = useStoreState();
 
   return (
@@ -106,6 +114,7 @@ export function App() {
       <Header
         activeView={activeView}
         isAbout={isAbout}
+        isEvents={isEvents}
         onChangeView={(view) => {
           if (view === 'storefront') exitKitchen();
         }}
@@ -121,6 +130,8 @@ export function App() {
             <AdminPanel
               settings={settings}
               orders={orders}
+              eventInquiries={eventInquiries}
+              onSetEventInquiryStatus={setEventInquiryStatus}
               onToggleStoreOpen={toggleStoreOpen}
               onUpdateSettings={updateSettings}
               onSetOrderStatus={setOrderStatus}
@@ -144,6 +155,10 @@ export function App() {
         <div className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 flex flex-col">
           <AboutPage />
         </div>
+      ) : isEvents ? (
+        <div className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 flex flex-col">
+          <EventsPage onSubmitInquiry={submitEventInquiry} />
+        </div>
       ) : (
         <>
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 py-5 md:py-6 flex flex-col gap-8">
@@ -166,6 +181,22 @@ export function App() {
               onAddToCart={addToCart}
               onAdjustQty={adjustCartQty}
             />
+
+            {/* Mobile navigation shortcut to Private Events */}
+            <a
+              href="/events"
+              className="md:hidden rounded-2xl bg-primary-container text-on-primary-container border border-primary/40 p-5 flex items-center justify-between gap-3"
+            >
+              <span className="flex flex-col gap-1">
+                <span className="font-headline text-[17px] leading-snug">
+                  Host a Private Sushi Night
+                </span>
+                <span className="font-body text-[13px] leading-[20px] text-on-primary-container/85">
+                  Omakase, catering &amp; workshops at your table
+                </span>
+              </span>
+              <ArrowRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+            </a>
           </main>
 
           {/* Mobile Sticky Cart Bar */}

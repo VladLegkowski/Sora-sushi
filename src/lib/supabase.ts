@@ -1,6 +1,8 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
   DeliveryZoneId,
+  EventInquiry,
+  EventInquiryStatus,
   MenuCategory,
   MenuItem,
   Order,
@@ -105,5 +107,41 @@ export function rowToMenuItem(row: DbMenuItemRow): MenuItem {
     imageUrl: projectImageForItem(row.id),
     isAvailable: row.is_available !== false,
     sortOrder: Number(row.sort_order) || 0,
+  };
+}
+
+export interface DbEventInquiryRow {
+  id: string;
+  full_name: string;
+  contact: string;
+  event_date: string;
+  guests: string;
+  experience_type: string;
+  notes: string | null;
+  status: string;
+  created_at: string;
+}
+
+const EVENT_STATUSES: EventInquiryStatus[] = [
+  'new',
+  'replied',
+  'booked',
+  'archived',
+];
+
+export function rowToEventInquiry(row: DbEventInquiryRow): EventInquiry {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    contact: row.contact,
+    eventDate: row.event_date,
+    guests: row.guests,
+    experienceType: row.experience_type,
+    notes: row.notes ?? '',
+    // Unknown/garbage statuses archive silently instead of crashing the tab.
+    status: (EVENT_STATUSES as string[]).includes(row.status)
+      ? (row.status as EventInquiryStatus)
+      : 'archived',
+    createdAt: row.created_at,
   };
 }

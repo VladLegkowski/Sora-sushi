@@ -10,8 +10,10 @@ import {
   supabase,
   DbMenuItemRow,
   DbOrderRow,
+  DbEventInquiryRow,
   rowToMenuItem,
   rowToOrder,
+  rowToEventInquiry,
 } from '../lib/supabase';
 import { DELIVERY_TOWNS } from '../data/menuData';
 import {
@@ -23,6 +25,9 @@ import {
   CartItem,
   DeliveryTownId,
   DeliveryZoneId,
+  EventInquiry,
+  EventInquiryDraft,
+  EventInquiryStatus,
   MenuItem,
   Order,
   OrderStatus,
@@ -40,6 +45,7 @@ const STORAGE_KEYS = {
   menu: 'secret_kitchen_menu_v1',
   trackedOrder: 'secret_kitchen_active_order_v1',
   trackedSnapshot: 'secret_kitchen_tracked_snapshot_v1',
+  eventInquiries: 'secret_kitchen_event_inquiries_v1',
 };
 
 const ADMIN_PIN_SESSION_KEY = 'secret_admin_pin';
@@ -120,6 +126,14 @@ function writeSessionPin(pin: string | null) {
 
 function randomOrderRef(): string {
   return `ML-${100000 + Math.floor(Math.random() * 900000)}`;
+}
+
+function randomEventRef(): string {
+  return `EVT-${100000 + Math.floor(Math.random() * 900000)}`;
+}
+
+function readEventInquiries(): EventInquiry[] {
+  return readStorage<EventInquiry[]>(STORAGE_KEYS.eventInquiries, []);
 }
 
 function finiteOrDefault(value: unknown, fallback: number): number {
@@ -232,6 +246,14 @@ export function useStoreState() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() =>
     useDb ? [] : readStorage(STORAGE_KEYS.menu, MENU_ITEMS)
   );
+  // Event inquiries from the Private Events page. Supabase mode loads them
+  // for the admin panel only; fallback mode keeps them in localStorage so
+  // both the storefront form and the #kitchen tab share one device's store.
+  const [eventInquiries, setEventInquiries] = useState<EventInquiry[]>(() =>
+    useDb ? [] : readEventInquiries()
+  );
+  const eventInquiriesRef = useRef(eventInquiries);
+  eventInquiriesRef.current = eventInquiries;
   // Address is intentionally not persisted or prefilled — starts empty each visit.
   const [address, setAddress] = useState('');
   // Quick-street zone chips select a zone WITHOUT filling the address input.
@@ -245,6 +267,7 @@ export function useStoreState() {
   // Order IDs seen since the admin panel was unlocked. First fetch after
   // unlock seeds this silently; later IDs are "new" and fire the chime.
   const seenOrderIdsRef = useRef<Set<string> | null>(null);
+  const seenEventIdsRef = useRef<Set<string> | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
   // Mirror of the orders list for synchronous guards inside callbacks.
@@ -415,6 +438,8 @@ export function useStoreState() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const refreshAdminOrdersRef = useRef<(() => Promise<void>) | null>(null);
+  const refreshAdminEventInquiriesRef = useRef<(() => Promise<void>) | null>(null);
+  const eventsRefreshInFlight = useRef(false);
 
   // Cart stays localStorage-only in both modes.
   useEffect(() => {
@@ -945,11 +970,95 @@ export function useStoreState() {
     [useDb, verifiedPin]
   );
 
+  // Storefront form: persist a private-event inquiry. Supabase mode inserts
+  // into event_inquiries (anon insert is RLS-allowed); fallback mode stores
+  // on this device so the #kitchen tab can still read it.
+  const submitEventInquiry = useCallback(
+    async (draft: EventInquiryDraft): Promise<boolean> => {
+      const id = randomEventRef();
+      const inquiry: EventInquiry = {
+        id,
+        fullName: draft.fullName.trim(),
+        contact: draft.contact.trim(),
+        eventDate: draft.eventDate,
+        guests: draft.guests,
+        experienceType: draft.experienceType,
+        notes: draft.notes.trim(),
+        status: 'new',
+        createdAt: new Date().toISOString(),
+      };
+
+      if (useDb && supabase) {
+        const insertRow = () => ({
+          id: inquiry.id,
+          full_name: inquiry.fullName,
+          contact: inquiry.contact,
+          event_date: inquiry.eventDate,
+          guests: inquiry.guests,
+          experience_type: inquiry.experienceType,
+          notes: inquiry.notes || null,
+          status: 'new' as const,
+          created_at: inquiry.createdAt,
+        });
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { error } = await supabase.from('event_inquiries').insert(insertRow());
+          if (!error) return true;
+          if (error.code !== '23505') return false;
+          // Duplicate id (23505): retry with a fresh random ref.
+          inquiry.id = randomEventRef();
+        }
+        return false;
+      }
+
+      setEventInquiries((prev) => {
+        const updated = [inquiry, ...prev];
+        writeStorage(STORAGE_KEYS.eventInquiries, updated);
+        return updated;
+      });
+      return true;
+    },
+    [useDb]
+  );
+
+  // Owner action in the #kitchen Events tab: move an inquiry between
+  // New / Replied / Booked / Archived.
+  const setEventInquiryStatus = useCallback(
+    (inquiryId: string, status: EventInquiryStatus) => {
+      if (useDb && supabase) {
+        setEventInquiries((prev) =>
+          prev.map((e) => (e.id === inquiryId ? { ...e, status } : e))
+        );
+        supabase
+          .rpc('admin_update_event_status', {
+            admin_pin: verifiedPin ?? '',
+            p_id: inquiryId,
+            p_status: status,
+          })
+          .then(({ error }) => {
+            if (error) void refreshAdminEventInquiriesRef.current?.();
+          });
+        return;
+      }
+      setEventInquiries((prev) => {
+        const updated = prev.map((e) =>
+          e.id === inquiryId ? { ...e, status } : e
+        );
+        writeStorage(STORAGE_KEYS.eventInquiries, updated);
+        return updated;
+      });
+    },
+    [useDb, verifiedPin]
+  );
+
   const lockAdmin = useCallback(() => {
     setVerifiedPin(null);
     writeSessionPin(null);
     seenOrderIdsRef.current = null;
-    if (useDb) setOrders([]);
+    seenEventIdsRef.current = null;
+    if (useDb) {
+      setOrders([]);
+      setEventInquiries([]);
+    }
   }, [useDb]);
 
   // Called on every admin orders fetch. The first fetch after unlocking only
@@ -972,6 +1081,56 @@ export function useStoreState() {
     );
     if (soundEnabledRef.current) playNewOrderChime();
   }, []);
+
+  // Event inquiries raise the same kitchen alert as orders, prefixed so the
+  // owner can tell a private-event request apart from a delivery order.
+  const absorbFetchedEventInquiries = useCallback((next: EventInquiry[]) => {
+    const seen = seenEventIdsRef.current;
+    if (seen === null) {
+      seenEventIdsRef.current = new Set(next.map((e) => e.id));
+      return;
+    }
+    const fresh = next.filter((e) => e.status === 'new' && !seen.has(e.id));
+    if (fresh.length === 0) return;
+    for (const e of fresh) seen.add(e.id);
+    setNewOrderAlertCount((count) => count + fresh.length);
+    setNewOrderAlertSummaries((prev) =>
+      [
+        ...prev,
+        ...fresh.map(
+          (e) => `Event: ${e.fullName} · ${e.experienceType} · ${e.eventDate}`
+        ),
+      ].slice(-5)
+    );
+    if (soundEnabledRef.current) playNewOrderChime();
+  }, []);
+
+  const refreshAdminEventInquiries = useCallback(async () => {
+    if (!useDb || !supabase || !verifiedPin) return;
+    if (eventsRefreshInFlight.current) return;
+    eventsRefreshInFlight.current = true;
+    try {
+      const { data, error } = await supabase.rpc('admin_get_event_inquiries', {
+        admin_pin: verifiedPin,
+      });
+      if (error) {
+        if (
+          error.message?.toLowerCase().includes('invalid pin') ||
+          error.code === 'P0001'
+        ) {
+          lockAdmin();
+        }
+        return;
+      }
+      const fetched = ((data ?? []) as DbEventInquiryRow[]).map(rowToEventInquiry);
+      setEventInquiries(fetched);
+      absorbFetchedEventInquiries(fetched);
+    } finally {
+      eventsRefreshInFlight.current = false;
+    }
+  }, [useDb, verifiedPin, lockAdmin, absorbFetchedEventInquiries]);
+
+  refreshAdminEventInquiriesRef.current = refreshAdminEventInquiries;
 
   const refreshAdminOrders = useCallback(async () => {
     if (!useDb || !supabase || !verifiedPin) return;
@@ -1016,6 +1175,16 @@ export function useStoreState() {
         const fetched = ((data ?? []) as DbOrderRow[]).map(rowToOrder);
         seenOrderIdsRef.current = new Set(fetched.map((o) => o.id));
         setOrders(fetched);
+        // Seed the event-inquiry seen-set silently on unlock, same as orders,
+        // so the first admin fetch doesn't fire a chime for older inquiries.
+        const { data: events } = await supabase.rpc('admin_get_event_inquiries', {
+          admin_pin: pin,
+        });
+        const fetchedEvents = ((events ?? []) as DbEventInquiryRow[]).map(
+          rowToEventInquiry
+        );
+        seenEventIdsRef.current = new Set(fetchedEvents.map((e) => e.id));
+        setEventInquiries(fetchedEvents);
         return true;
       }
       // Fallback mode: dev PIN, orders already loaded from localStorage.
@@ -1035,6 +1204,7 @@ export function useStoreState() {
     const db = supabase;
 
     void refreshAdminOrders();
+    void refreshAdminEventInquiriesRef.current?.();
 
     const channel = db
       .channel('orders-admin')
@@ -1045,16 +1215,27 @@ export function useStoreState() {
           void refreshAdminOrders();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_inquiries' },
+        () => {
+          void refreshAdminEventInquiriesRef.current?.();
+        }
+      )
       .subscribe();
 
     // Fast polling net for orders while the panel is unlocked, so the chime
     // fires within seconds of a new order even if realtime drops an event.
     const interval = window.setInterval(() => {
       void refreshAdminOrders();
+      void refreshAdminEventInquiriesRef.current?.();
     }, 8000);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') void refreshAdminOrders();
+      if (document.visibilityState === 'visible') {
+        void refreshAdminOrders();
+        void refreshAdminEventInquiriesRef.current?.();
+      }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -1072,6 +1253,9 @@ export function useStoreState() {
   return {
     settings,
     orders,
+    eventInquiries,
+    submitEventInquiry,
+    setEventInquiryStatus,
     cart,
     menuItems,
     upsertMenuItem,

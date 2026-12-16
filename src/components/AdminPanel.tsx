@@ -5,13 +5,22 @@ import {
   Check,
   CheckCircle2,
   MapPin,
+  MessageCircle,
   Pencil,
   Plus,
   Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { MenuCategory, MenuItem, Order, OrderStatus, StoreSettings } from '../types';
+import {
+  EventInquiry,
+  EventInquiryStatus,
+  MenuCategory,
+  MenuItem,
+  Order,
+  OrderStatus,
+  StoreSettings,
+} from '../types';
 import { DELIVERY_TOWNS } from '../data/menuData';
 import { extractAddressAndPin } from '../utils/geocoding';
 import {
@@ -29,6 +38,8 @@ import { installAudioUnlockListeners, playNewOrderChime, unlockAudioContext } fr
 interface AdminPanelProps {
   settings: StoreSettings;
   orders: Order[];
+  eventInquiries: EventInquiry[];
+  onSetEventInquiryStatus: (inquiryId: string, status: EventInquiryStatus) => void;
   onToggleStoreOpen: () => void;
   onUpdateSettings: (next: Partial<StoreSettings>) => void;
   onSetOrderStatus: (orderId: string, status: OrderStatus) => void;
@@ -233,6 +244,8 @@ function slugify(name: string): string {
 export function AdminPanel({
   settings,
   orders,
+  eventInquiries,
+  onSetEventInquiryStatus,
   onToggleStoreOpen,
   onUpdateSettings,
   onSetOrderStatus,
@@ -252,12 +265,13 @@ export function AdminPanel({
   const [zone2Input, setZone2Input] = useState(String(settings.zone2MinGbp));
   const [savedNotice, setSavedNotice] = useState(false);
   const [emailToast, setEmailToast] = useState<string | null>(null);
-  const [adminTab, setAdminTab] = useState<'orders' | 'menu'>('orders');
+  const [adminTab, setAdminTab] = useState<'orders' | 'events' | 'menu'>('orders');
   const [menuFormOpen, setMenuFormOpen] = useState(false);
   const [menuForm, setMenuForm] = useState<MenuFormState>(EMPTY_MENU_FORM);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [menuSavedNotice, setMenuSavedNotice] = useState(false);
   const [queueView, setQueueView] = useState<'active' | 'history'>('active');
+  const [eventsView, setEventsView] = useState<'new' | 'handled'>('new');
   const [rejectConfirmId, setRejectConfirmId] = useState<string | null>(null);
   // Orders the owner explicitly archived to the Completed/Rejected tab.
   // Fulfilled/rejected orders stay visible in the Active tab until archived.
@@ -379,6 +393,27 @@ export function AdminPanel({
   const fulfilledTotalGbp = historyOrders
     .filter((o) => o.status === 'fulfilled')
     .reduce((sum, o) => sum + o.totalGbp, 0);
+
+  // Event queues: fresh requests vs ones already replied/booked/archived.
+  const newEventInquiries = eventInquiries
+    .filter((e) => e.status === 'new')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const handledEventInquiries = eventInquiries
+    .filter((e) => e.status !== 'new')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  // Upcoming event date shows as DD/MM/YYYY, matching the storefront form.
+  const eventDateDisplay = (iso: string) => {
+    const [y, m, d] = iso.split('-');
+    return y && m && d ? `${d}/${m}/${y}` : iso;
+  };
+
+  const eventStatusPill: Record<EventInquiryStatus, { label: string; className: string }> = {
+    new: { label: 'New Request', className: 'bg-surface-container-high text-amber border border-amber/40' },
+    replied: { label: 'Replied', className: 'bg-secondary-container text-on-secondary-container border border-secondary/40' },
+    booked: { label: 'Booked', className: 'bg-success-container text-on-success-container border border-primary/40' },
+    archived: { label: 'Archived', className: 'bg-surface-container-low text-on-surface-variant border border-outline-variant' },
+  };
 
   const handleSaveZoneRules = (e: React.FormEvent) => {
     e.preventDefault();
@@ -625,13 +660,14 @@ export function AdminPanel({
 
       {/* Segmented tab switcher */}
       <div
-        className="grid grid-cols-2 gap-1 rounded-full bg-surface-container-low border border-outline-variant p-1"
+        className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low border border-outline-variant p-1"
         role="tablist"
         aria-label="Admin sections"
       >
         {(
           [
             { id: 'orders' as const, label: 'Orders & Store' },
+            { id: 'events' as const, label: 'Events' },
             { id: 'menu' as const, label: 'Menu Positions' },
           ]
         ).map((tab) => {
@@ -1170,6 +1206,169 @@ export function AdminPanel({
         </div>
       </section>
         </>
+      )}
+
+      {adminTab === 'events' && (
+        <section className="flex flex-col gap-3" aria-labelledby="events-heading">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2
+              id="events-heading"
+              className="font-headline text-[18px] leading-[24px] text-on-surface"
+            >
+              Private Event Inquiries
+            </h2>
+            <div
+              className="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant p-0.5"
+              role="group"
+              aria-label="Event inquiry filter"
+            >
+              {(
+                [
+                  {
+                    id: 'new' as const,
+                    label: `New (${newEventInquiries.length})`,
+                  },
+                  {
+                    id: 'handled' as const,
+                    label: `Handled (${handledEventInquiries.length})`,
+                  },
+                ]
+              ).map((view) => {
+                const active = eventsView === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setEventsView(view.id)}
+                    className={`px-3 py-1 rounded-full font-label text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:bg-surface-container'
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="font-body text-[12px] text-on-surface-variant">
+            Requests from the Private Events page arrive here in real time. Reply
+            within 24 hours with the custom menu and quote.
+          </p>
+
+          <div className="flex flex-col gap-3">
+            {(eventsView === 'new' ? newEventInquiries : handledEventInquiries).map(
+              (inquiry) => {
+                const pill = eventStatusPill[inquiry.status];
+                const whatsappLink = buildWhatsAppUrl(
+                  inquiry.contact,
+                  `Hi ${inquiry.fullName}! Thanks for your private event inquiry (EVT ref #${inquiry.id}) — here's your custom menu proposal…`
+                );
+                return (
+                  <article
+                    key={inquiry.id}
+                    className="rounded-xl bg-surface-container-lowest border border-outline-variant p-4 flex flex-col gap-3"
+                  >
+                    <header className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[12px] font-medium text-primary">
+                            #{inquiry.id}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-label text-[11px] font-semibold ${pill.className}`}
+                          >
+                            {pill.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-[11px] font-semibold whitespace-nowrap">
+                            {inquiry.experienceType}
+                          </span>
+                        </div>
+                        <h3 className="font-title text-[16px] leading-[22px] font-semibold text-on-surface mt-1">
+                          {inquiry.fullName}
+                        </h3>
+                        <p className="font-body text-[12px] text-on-surface-variant">
+                          {eventDateDisplay(inquiry.eventDate)} ·{' '}
+                          {inquiry.guests} guests ·{' '}
+                          <span className="font-mono tabular-nums">
+                            {formatAge(inquiry.createdAt, nowTs)}
+                          </span>
+                        </p>
+                        <p className="font-body text-[12px] text-on-surface-variant">
+                          📍 {inquiry.contact}
+                        </p>
+                      </div>
+                    </header>
+
+                    {inquiry.notes && (
+                      <p className="font-body text-[13px] leading-[19px] text-on-surface-variant border-l-2 border-outline-variant pl-3">
+                        {inquiry.notes}
+                      </p>
+                    )}
+
+                    <footer className="flex flex-wrap items-center gap-2 pt-1 border-t border-outline-variant">
+                      {whatsappLink && (
+                        <a
+                          href={whatsappLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-[8px] border border-outline-variant bg-surface-container-low px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                          WhatsApp
+                        </a>
+                      )}
+                      {inquiry.status === 'new' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSetEventInquiryStatus(inquiry.id, 'replied')
+                          }
+                          className="rounded-[8px] border border-outline-variant bg-surface-container-low px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface hover:bg-surface-container transition-colors"
+                        >
+                          Mark Replied
+                        </button>
+                      )}
+                      {inquiry.status !== 'booked' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSetEventInquiryStatus(inquiry.id, 'booked')
+                          }
+                          className="rounded-[8px] bg-primary text-on-primary px-3 py-1.5 font-label text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                        >
+                          Book Event
+                        </button>
+                      )}
+                      {inquiry.status !== 'archived' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSetEventInquiryStatus(inquiry.id, 'archived')
+                          }
+                          className="rounded-[8px] border border-outline-variant bg-surface-container-low px-3 py-1.5 font-label text-[12px] font-semibold text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+                        >
+                          Archive
+                        </button>
+                      )}
+                    </footer>
+                  </article>
+                );
+              }
+            )}
+            {(eventsView === 'new' ? newEventInquiries : handledEventInquiries)
+              .length === 0 && (
+              <p className="font-body text-[13px] text-on-surface-variant px-1 py-4">
+                {eventsView === 'new'
+                  ? 'No new event inquiries right now.'
+                  : 'No replied, booked or archived event inquiries yet.'}
+              </p>
+            )}
+          </div>
+        </section>
       )}
 
       {adminTab === 'menu' && (

@@ -6,6 +6,7 @@ export type ActiveView = 'storefront' | 'admin';
 interface HeaderProps {
   activeView: ActiveView;
   isAbout?: boolean;
+  isEvents?: boolean;
   onChangeView: (view: ActiveView) => void;
   cartCount: number;
   onOpenCart: () => void;
@@ -45,6 +46,7 @@ function trackerPillColors(status: TrackedOrderStatus['status']): string {
 export function Header({
   activeView,
   isAbout = false,
+  isEvents = false,
   onChangeView,
   cartCount,
   onOpenCart,
@@ -52,7 +54,7 @@ export function Header({
   onOpenTracker,
 }: HeaderProps) {
   const scrollToSection = (sectionId: string) => {
-    if (isAbout) {
+    if (isAbout || isEvents) {
       window.location.href = `/#${sectionId}`;
       return;
     }
@@ -67,7 +69,7 @@ export function Header({
   };
 
   const goHome = () => {
-    if (isAbout) {
+    if (isAbout || isEvents) {
       window.location.href = '/';
       return;
     }
@@ -111,6 +113,17 @@ export function Header({
             Delivery Zones
           </button>
           <a
+            href="/events"
+            aria-current={isEvents ? 'page' : undefined}
+            className={`hidden md:inline-block font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              isEvents
+                ? 'text-on-surface underline decoration-secondary decoration-2 underline-offset-4'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Private Events
+          </a>
+          <a
             href="/behind-the-roll"
             aria-current={isAbout ? 'page' : undefined}
             className={`hidden md:inline-block font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
@@ -120,6 +133,18 @@ export function Header({
             }`}
           >
             Behind the Roll
+          </a>
+          {/* Compact mobile shortcut to Private Events */}
+          <a
+            href="/events"
+            aria-current={isEvents ? 'page' : undefined}
+            className={`md:hidden font-label text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              isEvents
+                ? 'text-on-surface underline decoration-secondary decoration-2 underline-offset-4'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Events
           </a>
         </nav>
 
