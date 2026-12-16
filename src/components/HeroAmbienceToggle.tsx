@@ -62,8 +62,12 @@ export function HeroAmbienceToggle({ onChange }: HeroAmbienceToggleProps) {
       type="button"
       onClick={toggle}
       aria-label={active ? 'Pause kitchen ambience' : 'Play kitchen ambience'}
-      className="absolute bottom-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+      title={active ? 'Sushi shuffle paused' : 'Start the roll'}
+      className="group absolute bottom-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
     >
+      <span className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-full bg-black/70 px-2.5 py-1 font-label text-[11px] font-medium text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+        {active ? 'Sushi shuffle paused' : 'Start the roll'}
+      </span>
       {active ? (
         <Pause className="h-4 w-4" aria-hidden="true" />
       ) : (
