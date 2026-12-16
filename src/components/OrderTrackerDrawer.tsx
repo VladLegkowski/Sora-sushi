@@ -55,19 +55,46 @@ const TIMELINE_STEPS: readonly TimelineStep[] = [
   },
 ];
 
-// 1-based progression through the timeline. rejected is handled separately.
-function stepFor(status: TrackedOrderStatus['status']): number {
-  switch (status) {
-    case 'pending':
-      return 1;
-    case 'accepted':
-      return 2;
-    case 'out_for_delivery':
-      return 3;
-    case 'fulfilled':
-      return 4;
+// Timeline derivation. Each step's state comes directly from the tracked
+// order's facts (isPaid + status) — never from a shared index — so the drawer
+// can never drift out of sync with the header pill or the admin panel.
+// rejected is handled separately by the notice view.
+function stepDone(
+  stepNum: number,
+  status: TrackedOrderStatus['status'],
+  isPaid: boolean
+): boolean {
+  switch (stepNum) {
+    case 1:
+      // The status RPC resolved, so the order was received.
+      return true;
+    case 2:
+      return isPaid;
+    case 3:
+      return status === 'out_for_delivery' || status === 'fulfilled';
+    case 4:
+      return status === 'fulfilled';
     default:
-      return 1;
+      return false;
+  }
+}
+
+function stepActive(
+  stepNum: number,
+  status: TrackedOrderStatus['status'],
+  isPaid: boolean
+): boolean {
+  switch (stepNum) {
+    case 2:
+      // Waiting on the transfer check until payment is verified.
+      return !isPaid;
+    case 3:
+      // Payment verified and the kitchen is rolling (pending/accepted).
+      return isPaid && (status === 'pending' || status === 'accepted');
+    case 4:
+      return status === 'out_for_delivery';
+    default:
+      return false;
   }
 }
 
@@ -147,7 +174,6 @@ export function OrderTrackerDrawer({
 
   const isRejected = tracked?.status === 'rejected';
   const fulfilled = tracked?.status === 'fulfilled';
-  const currentStep = tracked && !isRejected ? stepFor(tracked.status) : 0;
   const showLookupView = tracked === null || lookupOpen;
   const matchedSnapshot =
     snapshot !== null && tracked !== null && snapshot.id === tracked.id ? snapshot : null;
@@ -341,10 +367,8 @@ export function OrderTrackerDrawer({
             <ol className="flex flex-col" aria-label="Order progress">
               {TIMELINE_STEPS.map((step, i) => {
                 const stepNum = i + 1;
-                const paymentStep = stepNum === 2;
-                const done =
-                  stepNum < currentStep || (paymentStep && tracked.isPaid) || (stepNum === currentStep && fulfilled);
-                const active = stepNum === currentStep && !done;
+                const done = stepDone(stepNum, tracked.status, tracked.isPaid);
+                const active = stepActive(stepNum, tracked.status, tracked.isPaid);
                 const isLast = stepNum === TIMELINE_STEPS.length;
                 return (
                   <li key={step.label} className="flex gap-3">
