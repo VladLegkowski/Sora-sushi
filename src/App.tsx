@@ -19,12 +19,20 @@ function clearHash() {
 const ABOUT_PATHS = ['/about', '/behind-the-roll'];
 const EVENTS_PATHS = ['/events'];
 
+const STOREFRONT_TITLE = 'Secret Sushi Kitchen — Artisan Sushi Delivery in La Línea, Gibraltar & Sotogrande';
+const EVENTS_TITLE = 'Private Sushi Chef & Events | Secret Sushi Kitchen';
+const ABOUT_TITLE = 'Behind the Roll — Our Story & Ingredients | Secret Sushi Kitchen';
+
 export function App() {
   const [isKitchen, setIsKitchen] = useState(() => window.location.hash === '#kitchen');
   const [isAbout, setIsAbout] = useState(() => ABOUT_PATHS.includes(window.location.pathname));
   const [isEvents, setIsEvents] = useState(() => EVENTS_PATHS.includes(window.location.pathname));
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
+
+  useEffect(() => {
+    document.title = isEvents ? EVENTS_TITLE : isAbout ? ABOUT_TITLE : STOREFRONT_TITLE;
+  }, [isAbout, isEvents]);
 
   useEffect(() => {
     const scrollToMenu = () => {
@@ -97,6 +105,7 @@ export function App() {
     nextOrderRef,
     zoneSource,
     adminUnlocked,
+    verifiedPin,
     unlockAdmin,
     soundEnabled,
     toggleSound,
@@ -150,6 +159,7 @@ export function App() {
               onSetOrderStatus={setOrderStatus}
               onMarkOrderPaid={markOrderPaid}
               onExitKitchen={exitKitchen}
+              verifiedPin={verifiedPin}
               soundEnabled={soundEnabled}
               onToggleSound={toggleSound}
               newOrderAlertCount={newOrderAlertCount}

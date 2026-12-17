@@ -1,7 +1,5 @@
 {
   "rewrites": [
-    { "source": "/about", "destination": "/index.html" },
-    { "source": "/behind-the-roll", "destination": "/index.html" },
-    { "source": "/events", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

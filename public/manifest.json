@@ -1,0 +1,17 @@
+{
+  "name": "Secret Sushi Kitchen",
+  "short_name": "Sora Sushi",
+  "description": "Artisan sushi delivery in La Línea, Gibraltar & Sotogrande",
+  "start_url": "/#kitchen",
+  "display": "standalone",
+  "background_color": "#1E1916",
+  "theme_color": "#1E1916",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

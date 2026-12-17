@@ -1296,6 +1296,7 @@ export function useStoreState() {
     cartTotalEur,
     nextOrderRef: orderRef,
     adminUnlocked,
+    verifiedPin,
     unlockAdmin,
     lockAdmin,
     soundEnabled,

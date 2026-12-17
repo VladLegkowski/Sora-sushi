@@ -10,3 +10,5 @@ coverage/
 .idea/
 .kilo/
 .playwright-mcp/
+tsconfig.tsbuildinfo
+codebase.md

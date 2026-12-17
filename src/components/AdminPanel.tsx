@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
+  BellOff,
+  BellRing,
   Check,
   CheckCircle2,
   MapPin,
   MessageCircle,
   Pencil,
   Plus,
+  Smartphone,
   Trash2,
   Volume2,
   VolumeX,
@@ -34,6 +38,12 @@ import {
   orderTotalDisplay,
 } from '../utils/whatsapp';
 import { installAudioUnlockListeners, playNewOrderChime, unlockAudioContext } from '../utils/notificationSound';
+import {
+  getPushState,
+  registerServiceWorker,
+  subscribeToPush,
+  type PushState,
+} from '../lib/push';
 
 interface AdminPanelProps {
   settings: StoreSettings;
@@ -48,6 +58,8 @@ interface AdminPanelProps {
   onSetOrderStatus: (orderId: string, status: OrderStatus) => void;
   onMarkOrderPaid: (orderId: string) => void;
   onExitKitchen: () => void;
+  /** Validated kitchen PIN — required to subscribe this device to push. */
+  verifiedPin: string | null;
   soundEnabled: boolean;
   onToggleSound: () => void;
   newOrderAlertCount: number;
@@ -249,6 +261,7 @@ export function AdminPanel({
   onSetOrderStatus,
   onMarkOrderPaid,
   onExitKitchen,
+  verifiedPin,
   soundEnabled,
   onToggleSound,
   newOrderAlertCount,
@@ -280,6 +293,10 @@ export function AdminPanel({
   const [igSentIds, setIgSentIds] = useState<Set<string>>(() =>
     readStoredIdSet(IG_SENT_IDS_KEY)
   );
+  // Web Push pill state ('unsupported' hides the pill entirely).
+  const [pushState, setPushState] = useState<PushState>('unsupported');
+  const [pushTooltipOpen, setPushTooltipOpen] = useState(false);
+  const [pushToast, setPushToast] = useState<string | null>(null);
 
   useEffect(() => {
     writeStoredIdSet(ARCHIVED_IDS_KEY, archivedOrderIds);
@@ -338,9 +355,40 @@ export function AdminPanel({
     // Unlock audio on the first gesture (Safari keeps the context suspended
     // otherwise, e.g. when the session PIN restored the panel after refresh).
     installAudioUnlockListeners();
+    // Pre-register /sw.js so the push pill is ready the moment it's tapped.
+    // Registration failure just means no push — the in-tab chime stays up.
+    if (getPushState() !== 'unsupported') {
+      registerServiceWorker().catch(() => undefined);
+    }
     const interval = window.setInterval(() => setNowTs(Date.now()), 60000);
     return () => window.clearInterval(interval);
   }, []);
+
+  // Refresh the pill when the tab regains focus — the owner may have flipped
+  // the browser permission or (iOS) installed the Home Screen app elsewhere.
+  useEffect(() => {
+    const syncPushState = () => setPushState(getPushState());
+    syncPushState();
+    window.addEventListener('focus', syncPushState);
+    return () => window.removeEventListener('focus', syncPushState);
+  }, []);
+
+  const handleEnablePush = async () => {
+    if (!verifiedPin) {
+      setPushToast('Kitchen PIN unavailable — reopen the panel and try again');
+      window.setTimeout(() => setPushToast(null), 4000);
+      return;
+    }
+    try {
+      await subscribeToPush(verifiedPin);
+      setPushState(getPushState());
+    } catch (err) {
+      setPushToast(
+        err instanceof Error ? err.message : 'Could not enable push alerts'
+      );
+      window.setTimeout(() => setPushToast(null), 4000);
+    }
+  };
 
   useEffect(() => {
     setZone1Input(String(settings.zone1MinEur));
@@ -602,10 +650,62 @@ export function AdminPanel({
             Manage tonight&apos;s batch availability, zone minimums, and incoming transfers
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
           <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[12px] font-medium text-on-surface whitespace-nowrap">
             {settings.isOpen ? 'Kitchen Live' : 'Batch Paused'}
           </span>
+          {pushState === 'ios-needs-install' && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={pushTooltipOpen}
+                aria-label="How to install the app for push alerts"
+                onClick={() => setPushTooltipOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold border bg-surface-container-low border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors whitespace-nowrap"
+              >
+                <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                Install for Alerts
+              </button>
+              {pushTooltipOpen && (
+                <div
+                  role="tooltip"
+                  className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl bg-surface-container-highest border border-outline-variant px-3.5 py-2.5 font-body text-[12px] leading-[18px] text-on-surface shadow-lg"
+                >
+                  On iPhone: tap Share → Add to Home Screen, then reopen to
+                  enable push alerts.
+                </div>
+              )}
+            </div>
+          )}
+          {pushState === 'default' && (
+            <button
+              type="button"
+              onClick={handleEnablePush}
+              aria-label="Enable web push alerts for new orders"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold border bg-surface-container-low border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors whitespace-nowrap"
+            >
+              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+              Enable Push Alerts
+            </button>
+          )}
+          {pushState === 'granted' && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold bg-success-container text-on-success-container whitespace-nowrap"
+              title="This device will receive push alerts for new orders"
+            >
+              <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+              Push Alerts On
+            </span>
+          )}
+          {pushState === 'denied' && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface-variant whitespace-nowrap"
+              title="Push alerts are blocked in this browser's site settings"
+            >
+              <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+              Alerts Blocked
+            </span>
+          )}
           <button
             type="button"
             onClick={handleSoundPill}
@@ -639,6 +739,15 @@ export function AdminPanel({
       </div>
 
       {/* Segmented tab switcher */}
+      {pushToast && (
+        <div
+          role="status"
+          className="rounded-xl bg-surface-container-low border border-outline-variant px-4 py-2.5 flex items-center gap-2 font-body text-[13px] text-on-surface"
+        >
+          <Bell className="w-4 h-4 shrink-0 text-on-surface-variant" aria-hidden="true" />
+          <span>{pushToast}</span>
+        </div>
+      )}
       <div
         className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low border border-outline-variant p-1"
         role="tablist"
