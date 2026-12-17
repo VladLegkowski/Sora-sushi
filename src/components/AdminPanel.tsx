@@ -654,6 +654,15 @@ export function AdminPanel({
           <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-[12px] font-medium text-on-surface whitespace-nowrap">
             {settings.isOpen ? 'Kitchen Live' : 'Batch Paused'}
           </span>
+          {pushState === 'unsupported' && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface-variant whitespace-nowrap"
+              title="This browser can't receive web push notifications — the in-tab chime still works"
+            >
+              <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+              No Push Support
+            </span>
+          )}
           {pushState === 'ios-needs-install' && (
             <div className="relative">
               <button
@@ -698,13 +707,28 @@ export function AdminPanel({
             </span>
           )}
           {pushState === 'denied' && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface-variant whitespace-nowrap"
-              title="Push alerts are blocked in this browser's site settings"
-            >
-              <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
-              Alerts Blocked
-            </span>
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={pushTooltipOpen}
+                aria-label="Push alerts are blocked — how to unblock"
+                onClick={() => setPushTooltipOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-[12px] font-semibold bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors whitespace-nowrap"
+              >
+                <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                Alerts Blocked
+              </button>
+              {pushTooltipOpen && (
+                <div
+                  role="tooltip"
+                  className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl bg-surface-container-highest border border-outline-variant px-3.5 py-2.5 font-body text-[12px] leading-[18px] text-on-surface shadow-lg"
+                >
+                  Notifications are blocked for this site. Click the lock (or
+                  sliders) icon left of the address bar → Site settings →
+                  Notifications → Allow, then reload this page.
+                </div>
+              )}
+            </div>
           )}
           <button
             type="button"
