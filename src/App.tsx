@@ -85,7 +85,11 @@ export function App() {
       window.location.href = '/#menu';
       return;
     }
-    document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
+    // Wait for the drawer's body scroll lock to release before scrolling:
+    // scrollIntoView is a no-op while the body is pinned by useBodyScrollLock.
+    window.setTimeout(() => {
+      document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
+    }, 0);
   };
 
   const {
