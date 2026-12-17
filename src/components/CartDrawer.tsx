@@ -201,7 +201,7 @@ export function CartDrawer({
   onAdjustQty,
   onSubmitOrder,
 }: CartDrawerProps) {
-  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('bizum');
+  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('revolut');
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [copiedKey, setCopiedKey] = useState<'amount' | 'handle' | 'ref' | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -678,7 +678,7 @@ export function CartDrawer({
     // Reset the checkout form for the next order.
     setCustomerName('');
     setCustomerPhone('');
-    setSelectedPayment('bizum');
+    setSelectedPayment('revolut');
     setPaymentConfirmed(false);
     setCopiedKey(null);
     setSelectedSuggestion(null);
@@ -1240,16 +1240,28 @@ export function CartDrawer({
                 )}
 
                 {transferSelected && (
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none border-t border-outline-variant pt-3 mt-3">
+                  <label
+                    className={`flex items-center gap-3 rounded-xl border p-3.5 cursor-pointer select-none transition-colors ${
+                      paymentConfirmed
+                        ? 'border-primary bg-primary/15'
+                        : 'border-outline-variant bg-surface-container-low hover:border-outline'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={paymentConfirmed}
                       onChange={(e) => setPaymentConfirmed(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 accent-primary shrink-0 cursor-pointer"
+                      className="h-4 w-4 shrink-0 rounded accent-[#3D6B52] cursor-pointer"
                     />
-                    <span className="font-body text-[13px] leading-[18px] text-on-surface">
-                      I've sent the transfer (€{cartTotalEur.toFixed(2)}) with ref{' '}
-                      <span className="font-mono font-medium">#{nextOrderRef}</span>
+                    <span className="text-sm leading-snug text-on-surface-variant">
+                      I've sent{' '}
+                      <span className="font-mono font-medium text-on-surface">
+                        €{cartTotalEur.toFixed(2)}
+                      </span>{' '}
+                      with ref{' '}
+                      <span className="font-mono font-medium text-on-surface">
+                        #{nextOrderRef}
+                      </span>
                     </span>
                   </label>
                 )}

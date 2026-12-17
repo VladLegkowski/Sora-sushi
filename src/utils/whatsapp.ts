@@ -78,7 +78,7 @@ export const PAYPAL_HANDLE =
   'secretsushikitchen';
 export const PAYPAL_EMAIL =
   (import.meta.env.VITE_PAYPAL_EMAIL as string | undefined)?.trim() ||
-  'orders@secretsushikitchen.es';
+  'vladimirs.legkovskis@gmail.com';
 
 // PayPal.Me accepts EUR only here — build a pre-filled paypal.me link that
 // opens PayPal with the amount already set (no note support on paypal.me,
