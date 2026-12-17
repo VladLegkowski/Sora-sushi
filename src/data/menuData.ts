@@ -13,8 +13,6 @@ export const AMBIENCE_TRACKS = [
 
 export const AMBIENCE_VOLUME = 0.15;
 
-export const EUR_TO_GBP = 0.86;
-
 // Menu item images ship with the project (same pattern as HERO_IMAGE_URL)
 // instead of being served from the database.
 const ITEM_IMAGES: Record<string, string> = {
@@ -40,7 +38,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 6,
     description: 'Crisp Persian cucumber, seasoned koshihikari rice, toasted nori.',
     priceEur: 6.5,
-    priceGbp: 5.6,
     isAvailable: true,
     sortOrder: 1,
     imageUrl: projectImageForItem('kappa-maki'),
@@ -53,7 +50,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 6,
     description: 'Creamy Andalusian avocado, white sesame, subtle yuzu rice vinegar.',
     priceEur: 7.0,
-    priceGbp: 6.0,
     isAvailable: true,
     sortOrder: 2,
     imageUrl: projectImageForItem('avocado-maki'),
@@ -66,7 +62,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 8,
     description: 'Sashimi-grade Norwegian salmon, fresh wasabi, roasted Ariake nori.',
     priceEur: 9.5,
-    priceGbp: 8.2,
     isAvailable: true,
     sortOrder: 3,
     imageUrl: projectImageForItem('salmon-maki'),
@@ -79,7 +74,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 8,
     description: 'Wild-caught Strait tuna, chive oil, warm seasoned sushi rice.',
     priceEur: 10.5,
-    priceGbp: 9.0,
     isAvailable: true,
     sortOrder: 4,
     imageUrl: projectImageForItem('tuna-tekka-maki'),
@@ -92,7 +86,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 4,
     description: 'Two salmon & two Strait tuna nigiri brushed with aged nikiri soy.',
     priceEur: 11.5,
-    priceGbp: 9.9,
     isAvailable: true,
     sortOrder: 5,
     imageUrl: projectImageForItem('nigiri-duo'),
@@ -105,7 +98,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 8,
     description: 'Torched salmon, avocado, cucumber crunch, togarashi chili mayo.',
     priceEur: 13.5,
-    priceGbp: 11.6,
     isAvailable: true,
     sortOrder: 6,
     imageUrl: projectImageForItem('dragon-roll'),
@@ -118,7 +110,6 @@ export const MENU_ITEMS: MenuItem[] = [
     pieces: 12,
     description: '4 salmon maki, 4 tuna maki, 4 salmon & tuna nigiri with pickled ginger.',
     priceEur: 19.5,
-    priceGbp: 16.8,
     isAvailable: true,
     sortOrder: 7,
     imageUrl: projectImageForItem('evening-combo'),
@@ -131,7 +122,6 @@ export const INITIAL_CART_ITEMS: CartItem[] = [
     name: 'Fresh Salmon Maki',
     pieces: 8,
     priceEur: 9.5,
-    priceGbp: 8.2,
     qty: 1,
   },
   {
@@ -139,7 +129,6 @@ export const INITIAL_CART_ITEMS: CartItem[] = [
     name: 'Salmon & Tuna Nigiri Duo',
     pieces: 4,
     priceEur: 11.5,
-    priceGbp: 9.9,
     qty: 1,
   },
 ];
@@ -155,7 +144,7 @@ export const PAYMENT_METHODS: PaymentMethodMeta[] = [
   {
     id: 'revolut',
     name: 'Revolut',
-    subtitle: 'EUR / GBP',
+    subtitle: 'EUR',
     transferTitle: 'Send Revolut Transfer To:',
     handle: '@secretsushi.gi',
   },
@@ -183,8 +172,6 @@ export const INITIAL_ORDERS: Order[] = [
     paymentMethod: 'bizum',
     itemsSummary: '1x Fresh Salmon Maki, 1x Secret Kitchen Evening Combo',
     totalEur: 29.0,
-    totalGbp: 24.94,
-    currencyDisplay: 'EUR',
     status: 'pending',
     isPaid: false,
     createdAt: '2026-12-11T19:14:00Z',
@@ -198,8 +185,6 @@ export const INITIAL_ORDERS: Order[] = [
     paymentMethod: 'revolut',
     itemsSummary: '2x Spicy Salmon Dragon Roll, 1x Salmon & Tuna Nigiri Duo',
     totalEur: 38.5,
-    totalGbp: 33.2,
-    currencyDisplay: 'GBP',
     status: 'pending',
     isPaid: false,
     createdAt: '2026-12-11T19:02:00Z',
@@ -213,8 +198,6 @@ export const INITIAL_ORDERS: Order[] = [
     paymentMethod: 'paypal',
     itemsSummary: '1x Cucumber Kappa Maki, 1x Tuna Tekka Maki, 1x Fresh Salmon Maki',
     totalEur: 26.5,
-    totalGbp: 22.79,
-    currencyDisplay: 'EUR',
     status: 'pending',
     isPaid: false,
     createdAt: '2026-12-11T18:48:00Z',

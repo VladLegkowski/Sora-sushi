@@ -8,7 +8,6 @@ export interface MenuItem {
   pieces: number;
   description: string;
   priceEur: number;
-  priceGbp: number;
   imageUrl: string;
   isAvailable: boolean;
   sortOrder: number;
@@ -19,7 +18,6 @@ export interface CartItem {
   name: string;
   pieces: number;
   priceEur: number;
-  priceGbp: number;
   qty: number;
 }
 
@@ -46,7 +44,6 @@ export interface DeliveryZoneInfo {
   name: string;
   radiusLabel: string;
   minEur: number;
-  minGbp: number;
 }
 
 export type PaymentMethodId = 'bizum' | 'revolut' | 'paypal' | 'cash';
@@ -75,8 +72,6 @@ export interface Order {
   paymentMethod: PaymentMethodId;
   itemsSummary: string;
   totalEur: number;
-  totalGbp: number;
-  currencyDisplay: 'EUR' | 'GBP';
   status: OrderStatus;
   isPaid: boolean;
   createdAt: string;
@@ -95,16 +90,14 @@ export interface TrackedOrderStatus {
 export interface TrackedOrderSnapshot {
   id: string;
   zone: DeliveryZoneId;
-  currencyDisplay: 'EUR' | 'GBP';
   totalEur: number;
-  totalGbp: number;
   createdAt: string;
 }
 
 export interface StoreSettings {
   isOpen: boolean;
   zone1MinEur: number;
-  zone2MinGbp: number;
+  zone2MinEur: number;
   pausedTowns: DeliveryTownId[];
 }
 

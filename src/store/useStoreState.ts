@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  EUR_TO_GBP,
   INITIAL_CART_ITEMS,
   INITIAL_ORDERS,
   MENU_ITEMS,
@@ -62,10 +61,18 @@ const ACTIVE_TRACKED_STATUSES: OrderStatus[] = [
   'out_for_delivery',
 ];
 
+// Supabase legacy-column compatibility: the live DB still stores GBP values in
+// store_settings.zone2_min_gbp (RPC arg p_zone2_min), menu_items.price_gbp
+// (RPC arg p_price_gbp) and orders.total_gbp (NOT NULL, no default). Those
+// columns/RPC signatures cannot change without a DB migration, so the
+// frontend stays EUR-only and converts at this single seam. Do not surface
+// the converted values anywhere in the UI.
+const LEGACY_EUR_TO_GBP = 0.86;
+
 const DEFAULT_SETTINGS: StoreSettings = {
   isOpen: true,
   zone1MinEur: 25,
-  zone2MinGbp: 30,
+  zone2MinEur: 35,
   pausedTowns: [],
 };
 
@@ -175,7 +182,15 @@ function sanitizeSettings(value: unknown): StoreSettings {
   return {
     isOpen: rawIsOpen(raw.isOpen),
     zone1MinEur: finiteOrDefault(raw.zone1MinEur, DEFAULT_SETTINGS.zone1MinEur),
-    zone2MinGbp: finiteOrDefault(raw.zone2MinGbp, DEFAULT_SETTINGS.zone2MinGbp),
+    zone2MinEur:
+      finiteOrDefault(
+        raw.zone2MinEur,
+        // Legacy stored settings kept the Zone 2 minimum in GBP — convert.
+        Math.round(
+          finiteOrDefault(raw.zone2MinGbp, DEFAULT_SETTINGS.zone2MinEur / LEGACY_EUR_TO_GBP) /
+            LEGACY_EUR_TO_GBP
+        )
+      ),
     pausedTowns: pausedTownsFromLegacyZones(
       raw.pausedTowns,
       (raw as Record<string, unknown>).zone1Open,
@@ -185,10 +200,14 @@ function sanitizeSettings(value: unknown): StoreSettings {
 }
 
 // Legacy localStorage orders predate isPaid and the new status set — coerce.
+// Also drop retired GBP-era fields so they never flow back into new writes.
 function sanitizeOrders(value: unknown): Order[] {
   if (!Array.isArray(value)) return [];
   return value.map((raw) => {
-    const order = raw as Partial<Order>;
+    const order = { ...(raw as Partial<Order>) } as Partial<Order> &
+      Record<string, unknown>;
+    delete order.totalGbp;
+    delete order.currencyDisplay;
     return {
       ...order,
       status: (order.status as string) === 'verified' ? 'fulfilled' : (order.status ?? 'pending'),
@@ -316,9 +335,7 @@ export function useStoreState() {
     const snapshot: TrackedOrderSnapshot = {
       id: order.id,
       zone: order.zone,
-      currencyDisplay: order.currencyDisplay,
       totalEur: order.totalEur,
-      totalGbp: order.totalGbp,
       createdAt: order.createdAt,
     };
     writeStorage(STORAGE_KEYS.trackedSnapshot, snapshot);
@@ -471,9 +488,12 @@ export function useStoreState() {
         row.zone1_min_eur,
         DEFAULT_SETTINGS.zone1MinEur
       ),
-      zone2MinGbp: finiteOrDefault(
-        row.zone2_min_gbp,
-        DEFAULT_SETTINGS.zone2MinGbp
+      // zone2_min_gbp is a legacy GBP column — convert to the EUR the UI uses.
+      zone2MinEur: Math.round(
+        finiteOrDefault(
+          row.zone2_min_gbp,
+          DEFAULT_SETTINGS.zone2MinEur / LEGACY_EUR_TO_GBP
+        ) / LEGACY_EUR_TO_GBP
       ),
       pausedTowns: pausedTownsFromLegacyZones(
         row.paused_towns,
@@ -585,7 +605,8 @@ export function useStoreState() {
           admin_pin: verifiedPin ?? '',
           p_is_open: merged.isOpen,
           p_zone1_min: merged.zone1MinEur,
-          p_zone2_min: merged.zone2MinGbp,
+          // Legacy p_zone2_min arg stores GBP — convert from the EUR input.
+          p_zone2_min: Math.round(merged.zone2MinEur * LEGACY_EUR_TO_GBP),
           p_paused_towns: merged.pausedTowns,
           // Keep the legacy coarse zone columns in sync with the town grid:
           // Zone 1 is paused when La Línea is, Zone 2 when every Zone 2 town is.
@@ -666,7 +687,9 @@ export function useStoreState() {
             p_pieces: item.pieces,
             p_description: item.description,
             p_price_eur: item.priceEur,
-            p_price_gbp: item.priceGbp,
+            // Legacy p_price_gbp arg is required by the RPC signature — keep a
+            // derived GBP value in the legacy column, never surfaced in the UI.
+            p_price_gbp: Number((item.priceEur * LEGACY_EUR_TO_GBP).toFixed(2)),
             p_image_url: item.imageUrl || null,
             p_is_available: item.isAvailable,
             p_sort_order: item.sortOrder,
@@ -752,7 +775,6 @@ export function useStoreState() {
               name: item.name,
               pieces: item.pieces,
               priceEur: item.priceEur,
-              priceGbp: item.priceGbp,
               qty: 1,
             },
           ];
@@ -776,8 +798,7 @@ export function useStoreState() {
   const zoneSource = selectedZoneStreet ?? address;
   const detectedTown = detectTownFromAddress(zoneSource);
   const detectedZone = townZone(detectedTown);
-  const zone2MinEur = Math.round(settings.zone2MinGbp / EUR_TO_GBP);
-  const activeZoneMinEur = detectedZone === 2 ? zone2MinEur : settings.zone1MinEur;
+  const activeZoneMinEur = detectedZone === 2 ? settings.zone2MinEur : settings.zone1MinEur;
 
   const clearCart = useCallback(() => {
     setCart([]);
@@ -795,7 +816,6 @@ export function useStoreState() {
     }): Promise<Order | null> => {
       const zone = detectedZone;
       const totalEur = cart.reduce((sum, item) => sum + item.priceEur * item.qty, 0);
-      const totalGbp = cart.reduce((sum, item) => sum + item.priceGbp * item.qty, 0);
       const cutleryNote =
         payload.cutleryCount === 0
           ? 'No cutlery'
@@ -818,8 +838,6 @@ export function useStoreState() {
         paymentMethod: payload.paymentMethod,
         itemsSummary,
         totalEur: Number(totalEur.toFixed(2)),
-        totalGbp: Number(totalGbp.toFixed(2)),
-        currencyDisplay: zone === 2 ? 'GBP' : 'EUR',
         status: 'pending',
         isPaid: false,
         createdAt: new Date().toISOString(),
@@ -846,8 +864,10 @@ export function useStoreState() {
           payment_method: order.paymentMethod,
           items_summary: order.itemsSummary,
           total_eur: order.totalEur,
-          total_gbp: order.totalGbp,
-          currency_display: order.currencyDisplay,
+          // Legacy NOT NULL columns the live orders table still requires:
+          // total_gbp keeps a derived GBP total, currency_display is always EUR.
+          total_gbp: Number((order.totalEur * LEGACY_EUR_TO_GBP).toFixed(2)),
+          currency_display: 'EUR',
           status: 'pending' as const,
           is_paid: false,
           created_at: order.createdAt,
@@ -1255,7 +1275,6 @@ export function useStoreState() {
 
   const cartCount = cart.reduce((sum, i) => sum + i.qty, 0);
   const cartTotalEur = cart.reduce((sum, i) => sum + i.priceEur * i.qty, 0);
-  const cartTotalGbp = cart.reduce((sum, i) => sum + i.priceGbp * i.qty, 0);
 
   return {
     settings,
@@ -1272,11 +1291,9 @@ export function useStoreState() {
     address,
     zoneSource,
     detectedZone,
-    zone2MinEur,
     activeZoneMinEur,
     cartCount,
     cartTotalEur,
-    cartTotalGbp,
     nextOrderRef: orderRef,
     adminUnlocked,
     unlockAdmin,

@@ -22,7 +22,7 @@ const EVENT_FORMATS = [
     icon: Fish,
     title: 'Intimate Omakase Night',
     guests: '4–8 Guests',
-    rate: 'From €75 / £65 per guest',
+    rate: 'From €75 per guest',
     description:
       'Multi-course nigiri, sashimi & signature rolls prepared live in your kitchen or dining room.',
     inclusions: [
@@ -36,7 +36,7 @@ const EVENT_FORMATS = [
     icon: Sparkles,
     title: 'Villa & Yacht Platter Catering',
     guests: '8–25 Guests',
-    rate: 'From €55 / £48 per guest',
+    rate: 'From €55 per guest',
     description:
       'Curated sushi platters, hosomaki, and artisan rolls delivered or assembled on-site for celebrations, boat days, and gatherings.',
     inclusions: [
@@ -50,7 +50,7 @@ const EVENT_FORMATS = [
     icon: UtensilsCrossed,
     title: 'Interactive Sushi Workshop',
     guests: '4–12 Guests',
-    rate: 'From €85 / £72 per guest',
+    rate: 'From €85 per guest',
     description:
       'Hands-on rolling session for birthdays, hen/stag weekends, or team retreats.',
     inclusions: [
@@ -70,7 +70,7 @@ const BOOKING_STEPS = [
   {
     number: '02',
     title: 'Custom Menu Proposal',
-    copy: 'Within 24 hours, receive a tailored menu and transparent quote in EUR or GBP.',
+    copy: 'Within 24 hours, receive a tailored menu and transparent quote in EUR.',
   },
   {
     number: '03',
@@ -407,7 +407,7 @@ export function EventsPage({
           </h2>
           <p className="font-body text-[14px] md:text-[16px] text-on-surface-variant max-w-2xl">
             Tell me about your event and I’ll reply within 24 hours with a
-            tailored menu and quote in EUR or GBP.
+            tailored menu and quote in EUR.
           </p>
         </div>
 
@@ -424,7 +424,7 @@ export function EventsPage({
             </h3>
             <p className="font-body text-[14px] md:text-[16px] leading-[22px] text-on-primary-container/90 max-w-md text-center">
               Your inquiry is in. Every private date gets a personal reply within
-              24 hours with a custom menu and a transparent quote in EUR or GBP.
+              24 hours with a custom menu and a transparent quote in EUR.
               Get the rice ready!
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">

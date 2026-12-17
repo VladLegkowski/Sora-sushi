@@ -443,7 +443,6 @@ export function OrderTrackerDrawer({
                   <span className="text-on-surface-variant">Order total</span>
                   <span className="font-mono font-medium tabular-nums text-on-surface">
                     €{matchedSnapshot.totalEur.toFixed(2)}
-                    <span className="text-on-surface-variant"> / £{matchedSnapshot.totalGbp.toFixed(2)}</span>
                   </span>
                 </div>
                 {whatsappHref && (

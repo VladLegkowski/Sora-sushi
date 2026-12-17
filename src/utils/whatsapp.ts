@@ -8,8 +8,7 @@ export const PAYMENT_DISPLAY_LABEL: Record<Order['paymentMethod'], string> = {
 };
 
 export function orderTotalDisplay(order: Order): string {
-  // EUR is the main currency; GBP stays secondary.
-  return `€${order.totalEur.toFixed(2)} / £${order.totalGbp.toFixed(2)}`;
+  return `€${order.totalEur.toFixed(2)}`;
 }
 
 export function buildWhatsAppUrl(rawPhone: string, message: string): string | null {
@@ -56,17 +55,16 @@ export const BIZUM_PHONE =
 export const REVOLUT_HANDLE = import.meta.env.VITE_REVOLUT_HANDLE || 'vladimdqy';
 
 // Pre-filled revolut.me payment link: opens the Revolut app/web with the
-// amount (in minor units), currency, and the order reference as the note.
+// amount (in minor units) in EUR and the order reference as the note.
 export function buildRevolutPayUrl(
-  amount: number,
-  currency: 'EUR' | 'GBP',
+  amountEur: number,
   orderRef: string
 ): string {
   const handle = REVOLUT_HANDLE.replace(/^@/, '');
-  const amountInCents = Math.round(amount * 100);
+  const amountInCents = Math.round(amountEur * 100);
   const cleanRef = orderRef.replace(/^#/, '');
   const params = new URLSearchParams({
-    currency,
+    currency: 'EUR',
     amount: String(amountInCents),
     note: cleanRef,
   });

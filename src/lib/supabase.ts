@@ -29,8 +29,6 @@ export interface DbOrderRow {
   payment_method: string;
   items_summary: string;
   total_eur: number;
-  total_gbp: number;
-  currency_display: string;
   status: string;
   is_paid: boolean;
   created_at: string;
@@ -64,8 +62,6 @@ export function rowToOrder(row: DbOrderRow): Order {
     paymentMethod: row.payment_method as PaymentMethodId,
     itemsSummary: row.items_summary,
     totalEur: Number(row.total_eur),
-    totalGbp: Number(row.total_gbp),
-    currencyDisplay: row.currency_display === 'GBP' ? 'GBP' : 'EUR',
     status: normalizeOrderStatus(row.status),
     isPaid: row.is_paid === true,
     createdAt: row.created_at,
@@ -79,7 +75,6 @@ export interface DbMenuItemRow {
   pieces: number;
   description: string | null;
   price_eur: number;
-  price_gbp: number;
   image_url: string | null;
   is_available: boolean;
   sort_order: number;
@@ -102,7 +97,6 @@ export function rowToMenuItem(row: DbMenuItemRow): MenuItem {
     pieces: Number(row.pieces) || 0,
     description: row.description ?? '',
     priceEur: Number(row.price_eur),
-    priceGbp: Number(row.price_gbp),
     // Images come from project assets, not the database (same as the hero).
     imageUrl: projectImageForItem(row.id),
     isAvailable: row.is_available !== false,

@@ -208,8 +208,6 @@ const DISH_CATEGORIES: { id: Exclude<MenuCategory, 'all'>; label: string }[] = [
   { id: 'signature', label: 'Signature Rolls & Combos' },
 ];
 
-const EUR_TO_GBP_RATE = 0.86;
-
 interface MenuFormState {
   editingId: string | null;
   name: string;
@@ -217,8 +215,6 @@ interface MenuFormState {
   pieces: string;
   description: string;
   priceEur: string;
-  priceGbp: string;
-  gbpTouched: boolean;
   imageUrl: string;
 }
 
@@ -229,8 +225,6 @@ const EMPTY_MENU_FORM: MenuFormState = {
   pieces: '6',
   description: '',
   priceEur: '',
-  priceGbp: '',
-  gbpTouched: false,
   imageUrl: '',
 };
 
@@ -266,7 +260,7 @@ export function AdminPanel({
   onMoveMenuItem,
 }: AdminPanelProps) {
   const [zone1Input, setZone1Input] = useState(String(settings.zone1MinEur));
-  const [zone2Input, setZone2Input] = useState(String(settings.zone2MinGbp));
+  const [zone2Input, setZone2Input] = useState(String(settings.zone2MinEur));
   const [savedNotice, setSavedNotice] = useState(false);
   const [emailToast, setEmailToast] = useState<string | null>(null);
   const [adminTab, setAdminTab] = useState<'orders' | 'events' | 'menu'>('orders');
@@ -350,8 +344,8 @@ export function AdminPanel({
 
   useEffect(() => {
     setZone1Input(String(settings.zone1MinEur));
-    setZone2Input(String(settings.zone2MinGbp));
-  }, [settings.zone1MinEur, settings.zone2MinGbp]);
+    setZone2Input(String(settings.zone2MinEur));
+  }, [settings.zone1MinEur, settings.zone2MinEur]);
 
   useEffect(() => {
     document.title =
@@ -394,9 +388,6 @@ export function AdminPanel({
   const fulfilledTotalEur = historyOrders
     .filter((o) => o.status === 'fulfilled')
     .reduce((sum, o) => sum + o.totalEur, 0);
-  const fulfilledTotalGbp = historyOrders
-    .filter((o) => o.status === 'fulfilled')
-    .reduce((sum, o) => sum + o.totalGbp, 0);
 
   // Event queues: fresh requests vs ones already replied/booked/archived.
   const newEventInquiries = eventInquiries
@@ -422,8 +413,8 @@ export function AdminPanel({
   const handleSaveZoneRules = (e: React.FormEvent) => {
     e.preventDefault();
     const z1 = Math.max(1, Number(zone1Input) || 25);
-    const z2 = Math.max(1, Number(zone2Input) || 30);
-    onUpdateSettings({ zone1MinEur: z1, zone2MinGbp: z2 });
+    const z2 = Math.max(1, Number(zone2Input) || 35);
+    onUpdateSettings({ zone1MinEur: z1, zone2MinEur: z2 });
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 2000);
   };
@@ -442,8 +433,6 @@ export function AdminPanel({
       pieces: String(item.pieces),
       description: item.description,
       priceEur: String(item.priceEur),
-      priceGbp: String(item.priceGbp),
-      gbpTouched: true,
       imageUrl: item.imageUrl,
     });
     setMenuFormOpen(true);
@@ -456,14 +445,7 @@ export function AdminPanel({
   };
 
   const handlePriceEurChange = (value: string) => {
-    setMenuForm((prev) => ({
-      ...prev,
-      priceEur: value,
-      priceGbp:
-        prev.gbpTouched || !value
-          ? prev.priceGbp
-          : (Number(value) * EUR_TO_GBP_RATE).toFixed(2),
-    }));
+    setMenuForm((prev) => ({ ...prev, priceEur: value }));
   };
 
   const handleSaveDish = (e: React.FormEvent) => {
@@ -472,11 +454,6 @@ export function AdminPanel({
     const priceEur = Number(menuForm.priceEur);
     if (!name || !Number.isFinite(priceEur) || priceEur <= 0) return;
     const pieces = Math.max(1, Math.round(Number(menuForm.pieces) || 1));
-    const gbpInput = Number(menuForm.priceGbp);
-    const priceGbp =
-      Number.isFinite(gbpInput) && gbpInput > 0
-        ? Number(gbpInput.toFixed(2))
-        : Number((priceEur * EUR_TO_GBP_RATE).toFixed(2));
     const existing = menuForm.editingId
       ? menuItems.find((m) => m.id === menuForm.editingId)
       : undefined;
@@ -489,7 +466,6 @@ export function AdminPanel({
       pieces,
       description: menuForm.description.trim(),
       priceEur: Number(priceEur.toFixed(2)),
-      priceGbp,
       imageUrl: menuForm.imageUrl.trim(),
       isAvailable: existing?.isAvailable ?? true,
       sortOrder: existing?.sortOrder ?? menuItems.length + 1,
@@ -856,7 +832,7 @@ export function AdminPanel({
 
             <label className="flex flex-col gap-1">
               <span className="font-label text-[12px] font-semibold text-on-surface">
-                Zone 2: Gibraltar (£)
+                Zone 2: Gibraltar (€)
               </span>
               <input
                 type="number"
@@ -866,9 +842,6 @@ export function AdminPanel({
                 onChange={(e) => setZone2Input(e.target.value)}
                 className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
-              <span className="font-body text-[11px] text-on-surface-variant tabular-nums">
-                ≈ €{(Math.round((Number(zone2Input) || 0) / EUR_TO_GBP_RATE * 100) / 100).toFixed(2)}
-              </span>
             </label>
           </div>
 
@@ -984,8 +957,7 @@ export function AdminPanel({
         </div>
         {queueView === 'history' && fulfilledTotalEur > 0 && (
           <p className="font-mono text-[12px] font-medium text-on-surface-variant tabular-nums">
-            Fulfilled total: €{fulfilledTotalEur.toFixed(2)} / £
-            {fulfilledTotalGbp.toFixed(2)}
+            Fulfilled total: €{fulfilledTotalEur.toFixed(2)}
           </p>
         )}
 
@@ -1509,42 +1481,20 @@ export function AdminPanel({
                   />
                 </label>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-semibold text-on-surface">
-                      Price EUR (€)
-                    </span>
-                    <input
-                      type="number"
-                      min={0.5}
-                      step={0.5}
-                      required
-                      value={menuForm.priceEur}
-                      onChange={(e) => handlePriceEurChange(e.target.value)}
-                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-semibold text-on-surface">
-                      Price GBP (£)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.1}
-                      value={menuForm.priceGbp}
-                      onChange={(e) =>
-                        setMenuForm((p) => ({
-                          ...p,
-                          priceGbp: e.target.value,
-                          gbpTouched: true,
-                        }))
-                      }
-                      placeholder="auto (€ × 0.86)"
-                      className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                    />
-                  </label>
-                </div>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-semibold text-on-surface">
+                    Price EUR (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0.5}
+                    step={0.5}
+                    required
+                    value={menuForm.priceEur}
+                    onChange={(e) => handlePriceEurChange(e.target.value)}
+                    className="w-full rounded-[8px] bg-surface border border-outline-variant px-3 py-2 font-mono text-[14px] font-medium text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-[12px] font-semibold text-on-surface">
@@ -1619,7 +1569,7 @@ export function AdminPanel({
                       <p className="font-body text-[12px] text-on-surface-variant truncate">
                         {item.categoryLabel} · {item.pieces} pcs ·{' '}
                         <span className="font-mono tabular-nums">
-                          €{item.priceEur.toFixed(2)} / £{item.priceGbp.toFixed(2)}
+                          €{item.priceEur.toFixed(2)}
                         </span>
                       </p>
                     </div>

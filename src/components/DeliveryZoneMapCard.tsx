@@ -18,7 +18,6 @@ interface DeliveryZoneMapCardProps {
   onSelectZone: (street: string | null) => void;
   detectedZone: DeliveryZoneId;
   zone1MinEur: number;
-  zone2MinGbp: number;
   zone2MinEur: number;
   pausedTowns: DeliveryTownId[];
 }
@@ -93,7 +92,6 @@ export function DeliveryZoneMapCard({
   onSelectZone,
   detectedZone,
   zone1MinEur,
-  zone2MinGbp,
   zone2MinEur,
   pausedTowns,
 }: DeliveryZoneMapCardProps) {
@@ -225,7 +223,7 @@ export function DeliveryZoneMapCard({
               }`}
             >
               {detectedZone === 2
-                ? `Zone 2: £${zone2MinGbp} / €${zone2MinEur} Min`
+                ? `Zone 2: €${zone2MinEur} Min`
                 : `Zone 1: €${zone1MinEur} Min`}
             </span>
             <button
@@ -540,7 +538,7 @@ export function DeliveryZoneMapCard({
             <div
               title={
                 !zone2Paused
-                  ? `Zone 2: Gibraltar, Alcaidesa & Sotogrande — €${zone2MinEur} / £${zone2MinGbp} minimum`
+                  ? `Zone 2: Gibraltar, Alcaidesa & Sotogrande — €${zone2MinEur} minimum`
                   : `Zone 2 is paused tonight. ${townPausedNotice('Gibraltar')}`
               }
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border ${
@@ -568,7 +566,7 @@ export function DeliveryZoneMapCard({
                   zone2Paused ? 'text-on-surface-variant line-through' : 'text-on-secondary-container'
                 }`}
               >
-                €{zone2MinEur} / £{zone2MinGbp} Min
+                €{zone2MinEur} Min
               </span>
             </div>
             <p className="font-body text-[11px] leading-[16px] text-on-surface-variant/80 px-1">

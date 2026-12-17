@@ -37,7 +37,7 @@ export function MenuSection({ isOpen, menuItems, cart, onAddToCart, onAdjustQty 
             Tonight's Menu
           </h2>
           <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
-            Hand-rolled to order from 19:00 · Dual EUR / GBP pricing
+            Hand-rolled to order from 19:00
           </p>
         </div>
 
@@ -121,7 +121,6 @@ export function MenuSection({ isOpen, menuItems, cart, onAddToCart, onAdjustQty 
                 <footer className="flex items-center justify-between pt-1 gap-2">
                   <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums whitespace-nowrap">
                     €{item.priceEur.toFixed(2)}
-                    <span className="text-on-surface-variant"> / £{item.priceGbp.toFixed(2)}</span>
                   </span>
 
                   {inCartQty > 0 && !addToCartDisabled ? (

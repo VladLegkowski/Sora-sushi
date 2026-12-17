@@ -55,13 +55,11 @@ interface CartDrawerProps {
   cart: CartItem[];
   cartCount: number;
   cartTotalEur: number;
-  cartTotalGbp: number;
   address: string;
   onChangeAddress: (next: string) => void;
   detectedZone: number;
   activeZoneMinEur: number;
   zone1MinEur: number;
-  zone2MinGbp: number;
   pausedTowns: DeliveryTownId[];
   nextOrderRef: string;
   onAdjustQty: (itemId: string, delta: number) => void;
@@ -193,13 +191,11 @@ export function CartDrawer({
   cart,
   cartCount,
   cartTotalEur,
-  cartTotalGbp,
   address,
   onChangeAddress,
   detectedZone,
   activeZoneMinEur,
   zone1MinEur,
-  zone2MinGbp,
   pausedTowns,
   nextOrderRef,
   onAdjustQty,
@@ -544,9 +540,7 @@ export function CartDrawer({
     address.trim() !== '' &&
     !outOfArea;
   const step3Done = !transferSelected || paymentConfirmed;
-  const payCurrency: 'EUR' | 'GBP' = detectedZone === 2 ? 'GBP' : 'EUR';
-  const payAmount = payCurrency === 'GBP' ? cartTotalGbp : cartTotalEur;
-  const revolutPayUrl = buildRevolutPayUrl(payAmount, payCurrency, nextOrderRef);
+  const revolutPayUrl = buildRevolutPayUrl(cartTotalEur, nextOrderRef);
   const payPalMeUrl = buildPayPalMeUrl(cartTotalEur);
   const isPaypal = selectedPayment === 'paypal';
   const sendToValue =
@@ -556,12 +550,8 @@ export function CartDrawer({
         ? PAYPAL_EMAIL
         : (selectedPaymentMeta.handle ?? '');
   const isBizum = selectedPayment === 'bizum';
-  const amountValue =
-    isBizum || isPaypal
-      ? `€${cartTotalEur.toFixed(2)}`
-      : `€${cartTotalEur.toFixed(2)} / £${cartTotalGbp.toFixed(2)}`;
-  const amountCopyValue =
-    isBizum || isPaypal ? cartTotalEur.toFixed(2) : `€${cartTotalEur.toFixed(2)}`;
+  const amountValue = `€${cartTotalEur.toFixed(2)}`;
+  const amountCopyValue = cartTotalEur.toFixed(2);
   const payeeLabel = isBizum ? 'Bizum number' : 'Send to';
   const payeeValue = isBizum ? BIZUM_PHONE : sendToValue;
   const payeeCopyValue = isBizum ? BIZUM_PHONE.replace(/\s+/g, '') : sendToValue;
@@ -803,7 +793,7 @@ export function CartDrawer({
                 <div className="pt-2 border-t border-outline-variant flex items-center justify-between">
                   <span className="text-[13px] text-on-surface-variant">Total</span>
                   <span className="font-mono text-[14px] font-semibold text-on-surface tabular-nums">
-                    €{confirmedOrder.totalEur.toFixed(2)} / £{confirmedOrder.totalGbp.toFixed(2)}
+                    €{confirmedOrder.totalEur.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -858,7 +848,7 @@ export function CartDrawer({
                   <p className="font-body text-[12px] text-on-surface-variant truncate">
                     {detectedZone === 1
                       ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
-                      : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (€${activeZoneMinEur.toFixed(2)} / £${zone2MinGbp} min)`}{' '}
+                      : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (€${activeZoneMinEur.toFixed(2)} min)`}{' '}
                     · {address.trim() || 'Enter your address below'}
                   </p>
                 </div>
@@ -891,7 +881,7 @@ export function CartDrawer({
                             {item.name}
                           </p>
                           <p className="font-body text-[12px] text-on-surface-variant tabular-nums">
-                            {item.pieces} pcs · €{item.priceEur.toFixed(2)} / £{item.priceGbp.toFixed(2)}
+                            {item.pieces} pcs · €{item.priceEur.toFixed(2)}
                           </p>
                         </div>
 
@@ -964,7 +954,7 @@ export function CartDrawer({
                     Batch Subtotal
                   </span>
                   <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums">
-                    €{cartTotalEur.toFixed(2)} / £{cartTotalGbp.toFixed(2)}
+                    €{cartTotalEur.toFixed(2)}
                   </span>
                 </div>
               </section>
@@ -1211,10 +1201,7 @@ export function CartDrawer({
                         className="flex items-center justify-center gap-1.5 px-3.5 py-3 bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
                       >
                         {selectedPayment === 'revolut'
-                          ? 'Pay ' +
-                            (payCurrency === 'GBP' ? '£' : '€') +
-                            payAmount.toFixed(2) +
-                            ' in Revolut'
+                          ? 'Pay €' + cartTotalEur.toFixed(2) + ' in Revolut'
                           : 'Pay €' + cartTotalEur.toFixed(2) + ' via PayPal'}
                         <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                       </a>
@@ -1246,7 +1233,7 @@ export function CartDrawer({
                 ) : (
                   <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
                     <p className="font-body text-[12px] leading-[16px] text-on-surface-variant">
-                      Pay in EUR or GBP cash directly to your courier upon delivery. Reference:{' '}
+                      Pay EUR cash directly to your courier upon delivery. Reference:{' '}
                       <span className="font-mono text-on-surface">#{nextOrderRef}</span>.
                     </p>
                   </div>

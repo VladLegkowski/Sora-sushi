@@ -91,11 +91,9 @@ export function App() {
     moveMenuItem,
     address,
     detectedZone,
-    zone2MinEur,
     activeZoneMinEur,
     cartCount,
     cartTotalEur,
-    cartTotalGbp,
     nextOrderRef,
     zoneSource,
     adminUnlocked,
@@ -184,8 +182,7 @@ export function App() {
               onSelectZone={selectZoneStreet}
               detectedZone={detectedZone}
               zone1MinEur={settings.zone1MinEur}
-              zone2MinGbp={settings.zone2MinGbp}
-              zone2MinEur={zone2MinEur}
+              zone2MinEur={settings.zone2MinEur}
               pausedTowns={settings.pausedTowns}
             />
 
@@ -239,13 +236,11 @@ export function App() {
         cart={cart}
         cartCount={cartCount}
         cartTotalEur={cartTotalEur}
-        cartTotalGbp={cartTotalGbp}
         address={address}
         onChangeAddress={updateAddress}
         detectedZone={detectedZone}
         activeZoneMinEur={activeZoneMinEur}
         zone1MinEur={settings.zone1MinEur}
-        zone2MinGbp={settings.zone2MinGbp}
         pausedTowns={settings.pausedTowns}
         nextOrderRef={nextOrderRef}
         onAdjustQty={adjustCartQty}
