@@ -85,11 +85,14 @@ export function MenuSection({ isOpen, menuItems, cart, onAddToCart, onAdjustQty 
           return (
             <article
               key={item.id}
-              className={`rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-col transition-all duration-200 hover:border-outline hover:-translate-y-0.5 ${
+              className={`rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col transition-all duration-200 hover:border-outline hover:-translate-y-0.5 ${
                 soldOut ? 'opacity-75' : ''
               }`}
             >
-              <div className="relative w-full shrink-0 aspect-[4/3] bg-surface-container-low">
+              {/* rounded-t-[15px] sits inside the card's 1px border; overflow-hidden
+                  here too, so the image corners clip even when the card's hover
+                  transform creates a stacking context that skips ancestor clipping. */}
+              <div className="relative w-full shrink-0 aspect-[4/3] bg-surface-container-low overflow-hidden rounded-t-[15px]">
                 <SushiImage
                   src={item.imageUrl}
                   alt={item.name}
