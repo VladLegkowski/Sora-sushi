@@ -19,7 +19,7 @@ function isIosSafari(): boolean {
   return isIosDevice || isIpadDesktopUa;
 }
 
-export function getPushState(): PushState {
+export async function getPushState(): Promise<PushState> {
   if (
     typeof window === 'undefined' ||
     !('serviceWorker' in navigator) ||
@@ -31,7 +31,18 @@ export function getPushState(): PushState {
   if (isIosSafari() && !(window.navigator as Navigator & { standalone?: boolean }).standalone) {
     return 'ios-needs-install';
   }
-  return Notification.permission as 'default' | 'granted' | 'denied';
+  // Permission alone is not enough: a browser that granted notifications
+  // earlier (e.g. during old testing) must still create a push subscription,
+  // otherwise the green pill would lie and no pushes would ever arrive.
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission !== 'granted') return 'default';
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const existing = registration ? await registration.pushManager.getSubscription() : null;
+    return existing ? 'granted' : 'default';
+  } catch {
+    return 'default';
+  }
 }
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration> {

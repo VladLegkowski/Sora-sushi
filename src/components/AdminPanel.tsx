@@ -357,7 +357,7 @@ export function AdminPanel({
     installAudioUnlockListeners();
     // Pre-register /sw.js so the push pill is ready the moment it's tapped.
     // Registration failure just means no push — the in-tab chime stays up.
-    if (getPushState() !== 'unsupported') {
+    if ('serviceWorker' in navigator) {
       registerServiceWorker().catch(() => undefined);
     }
     const interval = window.setInterval(() => setNowTs(Date.now()), 60000);
@@ -367,10 +367,20 @@ export function AdminPanel({
   // Refresh the pill when the tab regains focus — the owner may have flipped
   // the browser permission or (iOS) installed the Home Screen app elsewhere.
   useEffect(() => {
-    const syncPushState = () => setPushState(getPushState());
+    let cancelled = false;
+    const syncPushState = () => {
+      getPushState().then((state) => {
+        if (!cancelled) setPushState(state);
+      });
+    };
     syncPushState();
     window.addEventListener('focus', syncPushState);
-    return () => window.removeEventListener('focus', syncPushState);
+    document.addEventListener('visibilitychange', syncPushState);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', syncPushState);
+      document.removeEventListener('visibilitychange', syncPushState);
+    };
   }, []);
 
   const handleEnablePush = async () => {
@@ -381,12 +391,14 @@ export function AdminPanel({
     }
     try {
       await subscribeToPush(verifiedPin);
-      setPushState(getPushState());
+      setPushState(await getPushState());
+      setPushToast('Push alerts enabled on this device');
+      window.setTimeout(() => setPushToast(null), 4000);
     } catch (err) {
       setPushToast(
         err instanceof Error ? err.message : 'Could not enable push alerts'
       );
-      window.setTimeout(() => setPushToast(null), 4000);
+      window.setTimeout(() => setPushToast(null), 5000);
     }
   };
 
