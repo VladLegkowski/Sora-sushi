@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   ArrowLeftRight,
+  ArrowUpRight,
   Ban,
   Banknote,
   Check,
@@ -19,6 +20,13 @@ import {
   X,
 } from 'lucide-react';
 import { PAYMENT_METHODS, DELIVERY_TOWNS } from '../data/menuData';
+import {
+  BIZUM_PHONE,
+  PAYPAL_EMAIL,
+  REVOLUT_HANDLE,
+  buildPayPalMeUrl,
+  buildRevolutPayUrl,
+} from '../utils/whatsapp';
 import {
   CartItem,
   DeliveryTownId,
@@ -90,6 +98,82 @@ const PAYMENT_ICON_MAP: Record<PaymentMethodId, typeof Smartphone> = {
   cash: Banknote,
 };
 
+function StepHeader({
+  step,
+  title,
+  done,
+  className = '',
+}: {
+  step: number;
+  title: string;
+  done: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      <span
+        aria-hidden="true"
+        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 font-label text-[11px] font-bold ${
+          done
+            ? 'bg-primary text-on-primary'
+            : 'bg-surface-container text-on-surface-variant border border-outline-variant'
+        }`}
+      >
+        {done ? <Check className="w-3 h-3" /> : step}
+      </span>
+      <h3 className="font-label text-sm font-medium tracking-wide uppercase text-on-surface">
+        {title}
+      </h3>
+    </div>
+  );
+}
+
+function TransferRow({
+  label,
+  value,
+  copied,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 px-3.5 py-2.5">
+      <span className="font-label text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant w-24 shrink-0">
+        {label}
+      </span>
+      <span className="flex-1 min-w-0 font-mono text-[13px] font-medium text-on-surface tabular-nums truncate">
+        {value}
+      </span>
+      <CopyChip label="Copy" done={copied} onClick={onCopy} />
+    </div>
+  );
+}
+
+function CopyChip({ label, done, onClick }: { label: string; done: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-surface-container-low text-on-surface font-label text-[11px] font-semibold hover:bg-surface-container shrink-0 transition-colors"
+    >
+      {done ? (
+        <>
+          <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+          <span>Copied</span>
+        </>
+      ) : (
+        <>
+          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{label}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
 // Compares two address texts ignoring all digits, so a GPS-captured street
 // like "Avenida del Estrecho 114-128, La Línea de la Concepción, 11315" is
 // still recognized when the customer edits just the door number ("…118, …").
@@ -122,7 +206,9 @@ export function CartDrawer({
   onSubmitOrder,
 }: CartDrawerProps) {
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('bizum');
-  const [copied, setCopied] = useState(false);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<'amount' | 'handle' | 'ref' | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -210,8 +296,18 @@ export function CartDrawer({
   }, []);
 
   useEffect(() => {
-    setCopied(false);
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setCopiedKey(null);
   }, [selectedPayment]);
+
+  useEffect(() => {
+    setPaymentConfirmed(false);
+  }, [selectedPayment, cartTotalEur]);
 
   useEffect(() => {
     if (open) setClosedNotice(false);
@@ -378,33 +474,6 @@ export function CartDrawer({
     onChangeAddress(next);
   };
 
-  // Celebrate reaching the zone minimum with the dynamite-fuse border:
-  // 5x quicker — two fast laps (0.16s each), then the fuse is removed
-  // entirely and the card snaps back to the plain border with no delay.
-  // Computed from props here so the hook stays above the early return.
-  // Fires once per threshold crossing, and only while the drawer is open —
-  // reaching the minimum with the drawer closed must not burn the flash
-  // invisibly.
-  const [fuseActive, setFuseActive] = useState(false);
-  const fuseFiredRef = useRef(false);
-  const fuseMinReached =
-    cartTotalEur > 0 &&
-    cartTotalEur >= activeZoneMinEur &&
-    !pausedTowns.includes(detectTownFromAddress(address) ?? 'la-linea');
-  useEffect(() => {
-    if (!open) return;
-    if (!fuseMinReached) {
-      fuseFiredRef.current = false;
-      setFuseActive(false);
-      return;
-    }
-    if (fuseFiredRef.current) return;
-    fuseFiredRef.current = true;
-    setFuseActive(true);
-    const timer = window.setTimeout(() => setFuseActive(false), 320);
-    return () => window.clearTimeout(timer);
-  }, [open, fuseMinReached]);
-
   // Slide animation: the drawer stays mounted while closed — the panel is
   // translated off-screen with a transform transition, and `inert` blocks
   // focus/clicks while it is hidden (respects prefers-reduced-motion via CSS).
@@ -467,31 +536,121 @@ export function CartDrawer({
       ? `Busy night in the kitchen — deliveries to ${detectedTownLabel} are paused tonight.`
       : null);
 
+  const transferSelected = selectedPayment !== 'cash';
+  const step1Done = cart.length > 0 && cartTotalEur >= activeZoneMinEur;
+  const step2Done =
+    customerName.trim() !== '' &&
+    customerPhone.trim() !== '' &&
+    address.trim() !== '' &&
+    !outOfArea;
+  const step3Done = !transferSelected || paymentConfirmed;
+  const payCurrency: 'EUR' | 'GBP' = detectedZone === 2 ? 'GBP' : 'EUR';
+  const payAmount = payCurrency === 'GBP' ? cartTotalGbp : cartTotalEur;
+  const revolutPayUrl = buildRevolutPayUrl(payAmount, payCurrency, nextOrderRef);
+  const payPalMeUrl = buildPayPalMeUrl(cartTotalEur);
+  const isPaypal = selectedPayment === 'paypal';
+  const sendToValue =
+    selectedPayment === 'revolut'
+      ? `@${REVOLUT_HANDLE}`
+      : isPaypal
+        ? PAYPAL_EMAIL
+        : (selectedPaymentMeta.handle ?? '');
+  const isBizum = selectedPayment === 'bizum';
+  const amountValue =
+    isBizum || isPaypal
+      ? `€${cartTotalEur.toFixed(2)}`
+      : `€${cartTotalEur.toFixed(2)} / £${cartTotalGbp.toFixed(2)}`;
+  const amountCopyValue =
+    isBizum || isPaypal ? cartTotalEur.toFixed(2) : `€${cartTotalEur.toFixed(2)}`;
+  const payeeLabel = isBizum ? 'Bizum number' : 'Send to';
+  const payeeValue = isBizum ? BIZUM_PHONE : sendToValue;
+  const payeeCopyValue = isBizum ? BIZUM_PHONE.replace(/\s+/g, '') : sendToValue;
+  const transferHelper = isBizum
+    ? 'Open your bank app → Bizum, paste the details above, then tick the box below.'
+    : 'Complete the transfer in your app, then tick the box below.';
+
   // Why is "Confirm Order" disabled? Shown as a hint line in the footer.
   // Reasons already surfaced elsewhere (kitchen closed, sold-out, out-of-area,
   // paused alert) return null so we never say the same thing twice.
   const confirmDisabledReason = (() => {
     if (!isOpen || hasSoldOutItem || outOfArea || pausedAlertMessage !== null) return null;
     if (cart.length === 0) return 'Your batch is empty — add something tasty from tonight\'s menu first.';
-    if (address.trim() === '') return 'Enter your delivery address to continue.';
-    if (customerPhone.trim() === '') return 'Add your mobile / WhatsApp number so we can reach you.';
     if (cartTotalEur < activeZoneMinEur) {
       return `Add €${(activeZoneMinEur - cartTotalEur).toFixed(2)} more to reach the Zone ${detectedZone} minimum (€${activeZoneMinEur.toFixed(2)}).`;
+    }
+    if (customerName.trim() === '') return 'Add your name so we know who to hand the order to.';
+    if (address.trim() === '') return 'Enter your delivery address to continue.';
+    if (customerPhone.trim() === '') return 'Add your mobile / WhatsApp number so we can reach you.';
+    if (transferSelected && !paymentConfirmed) {
+      return 'Tick the confirmation box above once your transfer is sent.';
     }
     return null;
   })();
 
-  const handleCopy = () => {
-    if (!selectedPaymentMeta.handle) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(selectedPaymentMeta.handle).catch(() => {});
+  const submitDisabled =
+    !isOpen ||
+    hasSoldOutItem ||
+    !isSelectedTownOpen ||
+    outOfArea ||
+    pausedTownBlockMessage !== null ||
+    cart.length === 0 ||
+    cartTotalEur < activeZoneMinEur ||
+    customerName.trim() === '' ||
+    address.trim() === '' ||
+    customerPhone.trim() === '' ||
+    (transferSelected && !paymentConfirmed) ||
+    submitting;
+
+  const submitLabel = (() => {
+    if (!isOpen) return 'Kitchen Paused — Back Soon';
+    if (hasSoldOutItem) return 'Sold Out Item in Batch';
+    if (pausedTownBlockMessage !== null) {
+      return `${townLabel(postcodeToTown(pausedTownPostcode!) ?? detectedTown)} Paused Tonight`;
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    if (!isSelectedTownOpen) return `${detectedTownLabel} Paused Tonight`;
+    if (submitting) return 'Sending Order…';
+    if (cart.length === 0) return 'Add items to start your batch';
+    if (cartTotalEur < activeZoneMinEur) {
+      return `Add €${diff.toFixed(2)} more for Zone ${detectedZone}`;
+    }
+    if (
+      outOfArea ||
+      customerName.trim() === '' ||
+      address.trim() === '' ||
+      customerPhone.trim() === ''
+    ) {
+      return 'Complete delivery details';
+    }
+    if (transferSelected && !paymentConfirmed) return 'Tick the box above after paying';
+    return transferSelected ? "I've Paid — Notify Kitchen" : 'Place Cash Order';
+  })();
+
+  const copyText = (key: 'amount' | 'handle' | 'ref', text: string) => {
+    if (text !== '' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    setCopiedKey(key);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1500);
   };
 
   const handleConfirm = async () => {
-    if (!isOpen || cart.length === 0 || hasSoldOutItem || address.trim() === '' || customerPhone.trim() === '' || submitting || !isSelectedTownOpen || outOfArea || pausedTownBlockMessage !== null || cartTotalEur < activeZoneMinEur) return;
+    if (
+      !isOpen ||
+      cart.length === 0 ||
+      hasSoldOutItem ||
+      customerName.trim() === '' ||
+      address.trim() === '' ||
+      customerPhone.trim() === '' ||
+      submitting ||
+      !isSelectedTownOpen ||
+      outOfArea ||
+      pausedTownBlockMessage !== null ||
+      cartTotalEur < activeZoneMinEur ||
+      (transferSelected && !paymentConfirmed)
+    ) {
+      return;
+    }
     setSubmitting(true);
     setClosedNotice(false);
     // Pin precedence: a picked/typed-matching street suggestion (street-level
@@ -530,7 +689,8 @@ export function CartDrawer({
     setCustomerName('');
     setCustomerPhone('');
     setSelectedPayment('bizum');
-    setCopied(false);
+    setPaymentConfirmed(false);
+    setCopiedKey(null);
     setSelectedSuggestion(null);
     setGpsPin(null);
     setCutleryCount(2);
@@ -560,7 +720,7 @@ export function CartDrawer({
       />
 
       <aside
-        className={`relative z-10 w-full max-w-md bg-surface flex flex-col border-l border-outline-variant h-[100dvh] max-h-[100dvh] overflow-hidden shadow-xl transition-transform duration-300 ease-out ${
+        className={`relative z-10 w-full max-w-[33.6rem] bg-surface flex flex-col border-l border-outline-variant h-[100dvh] max-h-[100dvh] overflow-hidden shadow-xl transition-transform duration-300 ease-out ${
           drawerClosed ? 'translate-x-full' : 'translate-x-0'
         }`}
       >
@@ -667,45 +827,44 @@ export function CartDrawer({
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
             >
               <main className="p-4 flex flex-col gap-5">
-              {/* Zone Minimum Progress Bar */}
+              {/* Step 1 — batch contents & zone minimum progress */}
               <section
-                aria-label="Minimum order progress"
-                className={`p-3.5 rounded-xl bg-surface-container-lowest flex flex-col gap-2 ${
-                  fuseActive ? 'fuse-border-card' : 'border border-outline-variant'
-                }`}
+                aria-label="Step 1: Your batch and minimum"
+                className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[12px] font-semibold text-on-surface">
-                    {diff > 0
-                      ? `Add €${diff.toFixed(2)} more to reach Zone ${detectedZone} minimum`
-                      : `Zone ${detectedZone} minimum reached — ready to roll!`}
-                  </span>
-                  <span className="font-mono text-[12px] font-medium text-primary tabular-nums shrink-0">
-                    {pct}%
-                  </span>
-                </div>
-                <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded-full transition-all duration-200"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <p className="font-body text-[12px] text-on-surface-variant truncate">
+                <StepHeader
+                  step={1}
+                  title="Your Batch"
+                  done={step1Done}
+                  className="border-b border-outline-variant pb-3 mb-3"
+                />
+                <div className="border-b border-outline-variant pb-4 mb-2 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-[12px] font-semibold text-on-surface">
+                      {diff > 0
+                        ? `Add €${diff.toFixed(2)} more to reach Zone ${detectedZone} minimum`
+                        : `Zone ${detectedZone} minimum reached — ready to roll!`}
+                    </span>
+                    <span className="font-mono text-[12px] font-medium text-primary tabular-nums shrink-0">
+                      {pct}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+                    <div
+                      className="h-full bg-primary rounded-full transition-all duration-200"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <p className="font-body text-[12px] text-on-surface-variant truncate">
                     {detectedZone === 1
                       ? `Zone 1: La Línea (€${zone1MinEur.toFixed(2)} min)`
                       : `Zone 2: Gibraltar, Alcaidesa & Sotogrande (€${activeZoneMinEur.toFixed(2)} / £${zone2MinGbp} min)`}{' '}
-                  · {address.trim() || 'Enter your address below'}
-                </p>
-              </section>
-
-              {/* Cart Items */}
-              <section className="flex flex-col gap-2" aria-label="Cart items">
-                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
-                  Items in Batch
-                </h3>
+                    · {address.trim() || 'Enter your address below'}
+                  </p>
+                </div>
 
                 {cart.length === 0 ? (
-                  <div className="rounded-xl bg-surface-container-lowest border border-outline-variant p-6 text-center flex flex-col items-center gap-2">
+                  <div className="rounded-xl bg-surface-container-lowest p-6 text-center flex flex-col items-center gap-2">
                     <p className="font-title text-[15px] font-semibold text-on-surface">
                       Your batch is empty
                     </p>
@@ -721,7 +880,7 @@ export function CartDrawer({
                     </button>
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-surface-container-lowest border border-outline-variant divide-y divide-outline-variant">
+                  <div className="rounded-xl bg-surface-container-lowest divide-y divide-outline-variant">
                     {cart.map((item) => (
                       <div
                         key={item.itemId}
@@ -800,7 +959,7 @@ export function CartDrawer({
                   </div>
                 )}
 
-                  <div className="flex items-center justify-between pt-1 px-1">
+                  <div className="flex items-center justify-between border-t border-outline-variant pt-3 mt-3">
                   <span className="font-body text-[14px] text-on-surface-variant">
                     Batch Subtotal
                   </span>
@@ -811,10 +970,11 @@ export function CartDrawer({
               </section>
 
               {/* Customer Contact */}
-              <section className="flex flex-col gap-2" aria-label="Customer details">
-                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
-                  Delivery Contact
-                </h3>
+              <section
+                aria-label="Step 2: Delivery details"
+                className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-2"
+              >
+                <StepHeader step={2} title="Delivery Details" done={step2Done} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
@@ -994,10 +1154,11 @@ export function CartDrawer({
               </section>
 
               {/* Manual Peer-to-Peer Payment Selector */}
-              <section className="flex flex-col gap-2" aria-label="Payment method">
-                <h3 className="font-label text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
-                  Payment Method
-                </h3>
+              <section
+                aria-label="Step 3: Pay and submit"
+                className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-2"
+              >
+                <StepHeader step={3} title="Payment & Confirm" done={step3Done} />
 
                 <div
                   className="grid grid-cols-2 gap-2"
@@ -1040,51 +1201,70 @@ export function CartDrawer({
                 </div>
 
                 {/* Digital Transfer Instruction Box */}
-                {selectedPayment !== 'cash' ? (
-                  <div className="mt-1 p-3.5 rounded-xl bg-success-container border border-primary/25 flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-label text-[12px] font-semibold text-on-success-container">
-                        {selectedPaymentMeta.transferTitle}
-                      </span>
-                      <span className="font-mono text-[12px] font-medium text-on-success-container tabular-nums">
-                        Ref: #{nextOrderRef}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 p-2 rounded-[8px] bg-surface-container-lowest border border-outline-variant">
-                      <span className="font-mono text-[14px] font-medium text-on-surface tabular-nums truncate">
-                        {selectedPaymentMeta.handle}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopy}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-surface-container-low text-on-surface font-label text-[11px] font-semibold hover:bg-surface-container shrink-0"
+                {transferSelected ? (
+                  <div className="rounded-xl bg-surface-container-low border border-outline-variant flex flex-col overflow-hidden">
+                    {(selectedPayment === 'revolut' || isPaypal) && (
+                      <a
+                        href={selectedPayment === 'revolut' ? revolutPayUrl : payPalMeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-1.5 px-3.5 py-3 bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
                       >
-                        {copied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
+                        {selectedPayment === 'revolut'
+                          ? 'Pay ' +
+                            (payCurrency === 'GBP' ? '£' : '€') +
+                            payAmount.toFixed(2) +
+                            ' in Revolut'
+                          : 'Pay €' + cartTotalEur.toFixed(2) + ' via PayPal'}
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </a>
+                    )}
+                    <div className="divide-y divide-outline-variant">
+                      <TransferRow
+                        label="Amount"
+                        value={amountValue}
+                        copied={copiedKey === 'amount'}
+                        onCopy={() => copyText('amount', amountCopyValue)}
+                      />
+                      <TransferRow
+                        label={payeeLabel}
+                        value={payeeValue}
+                        copied={copiedKey === 'handle'}
+                        onCopy={() => copyText('handle', payeeCopyValue)}
+                      />
+                      <TransferRow
+                        label="Reference"
+                        value={`#${nextOrderRef}`}
+                        copied={copiedKey === 'ref'}
+                        onCopy={() => copyText('ref', nextOrderRef)}
+                      />
                     </div>
-
-                    <p className="font-body text-[12px] leading-[16px] text-on-success-container">
-                      Include order reference <span className="font-mono">#{nextOrderRef}</span> in the note, then tap confirm below so our kitchen starts rolling.
+                    <p className="px-3.5 py-2.5 font-body text-[12px] leading-[16px] text-on-surface-variant">
+                      {transferHelper}
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-1 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
                     <p className="font-body text-[12px] leading-[16px] text-on-surface-variant">
                       Pay in EUR or GBP cash directly to your courier upon delivery. Reference:{' '}
                       <span className="font-mono text-on-surface">#{nextOrderRef}</span>.
                     </p>
                   </div>
+                )}
+
+                {transferSelected && (
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none border-t border-outline-variant pt-3 mt-3">
+                    <input
+                      type="checkbox"
+                      checked={paymentConfirmed}
+                      onChange={(e) => setPaymentConfirmed(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 accent-primary shrink-0 cursor-pointer"
+                    />
+                    <span className="font-body text-[13px] leading-[18px] text-on-surface">
+                      I've sent the transfer (€{cartTotalEur.toFixed(2)}) with ref{' '}
+                      <span className="font-mono font-medium">#{nextOrderRef}</span>
+                    </span>
+                  </label>
                 )}
               </section>
               </main>
@@ -1138,51 +1318,20 @@ export function CartDrawer({
               )}
               <button
                 type="button"
-                disabled={
-                  !isOpen ||
-                  cart.length === 0 ||
-                  hasSoldOutItem ||
-                  !isSelectedTownOpen ||
-                  outOfArea ||
-                  pausedTownBlockMessage !== null ||
-                  cartTotalEur < activeZoneMinEur ||
-                  address.trim() === '' ||
-                  customerPhone.trim() === '' ||
-                  submitting
-                }
+                disabled={submitDisabled}
                 onClick={handleConfirm}
                 className={`w-full rounded-[10px] px-4 py-3 flex items-center justify-center gap-2 font-label text-[14px] font-semibold transition-all duration-150 ${
-                  !isOpen ||
-                  cart.length === 0 ||
-                  hasSoldOutItem ||
-                  !isSelectedTownOpen ||
-                  outOfArea ||
-                  pausedTownBlockMessage !== null ||
-                  cartTotalEur < activeZoneMinEur ||
-                  address.trim() === '' ||
-                  customerPhone.trim() === '' ||
-                  submitting
+                  submitDisabled
                     ? 'bg-surface-container text-on-surface-variant cursor-not-allowed'
                     : 'bg-secondary text-on-secondary hover:opacity-90 active:scale-[0.99]'
                 }`}
               >
                 <Utensils className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  {!isOpen
-                    ? 'Kitchen Paused — Back Soon'
-                    : outOfArea
-                      ? 'Outside Delivery Area'
-                      : pausedTownBlockMessage !== null
-                        ? `${townLabel(postcodeToTown(pausedTownPostcode!) ?? detectedTown)} Paused Tonight`
-                        : !isSelectedTownOpen
-                          ? `${detectedTownLabel} Paused Tonight`
-                          : hasSoldOutItem
-                            ? 'Sold Out Item in Batch'
-                            : submitting
-                              ? 'Sending Order…'
-                              : 'Confirm Order & Notify Kitchen'}
-                </span>
+                <span>{submitLabel}</span>
               </button>
+              <p className="font-body text-[12px] leading-[16px] text-on-surface-variant text-center px-1">
+                Once submitted, we'll verify your payment, confirm it in the tracker, and start rolling.
+              </p>
             </footer>
           </>
         )}

@@ -44,6 +44,52 @@ export const KITCHEN_PHONE_DISPLAY =
       ? KITCHEN_PHONE_RAW
       : `+${KITCHEN_PHONE_RAW}`;
 
+// Dedicated Bizum destination number for the checkout payment rows. Bizum has
+// no universal deep link across Spanish banks, so customers copy this number
+// into their banking app. Overridable per deployment via VITE_BIZUM_PHONE.
+export const BIZUM_PHONE =
+  (import.meta.env.VITE_BIZUM_PHONE as string | undefined)?.trim() ||
+  '+34 622 469 378';
+
+// Revolut revtag for the transfer payment method, without the leading @.
+// Overridable per deployment via VITE_REVOLUT_HANDLE.
+export const REVOLUT_HANDLE = import.meta.env.VITE_REVOLUT_HANDLE || 'vladimdqy';
+
+// Pre-filled revolut.me payment link: opens the Revolut app/web with the
+// amount (in minor units), currency, and the order reference as the note.
+export function buildRevolutPayUrl(
+  amount: number,
+  currency: 'EUR' | 'GBP',
+  orderRef: string
+): string {
+  const handle = REVOLUT_HANDLE.replace(/^@/, '');
+  const amountInCents = Math.round(amount * 100);
+  const cleanRef = orderRef.replace(/^#/, '');
+  const params = new URLSearchParams({
+    currency,
+    amount: String(amountInCents),
+    note: cleanRef,
+  });
+  return `https://revolut.me/${handle}?${params.toString()}`;
+}
+
+// PayPal.Me revtag and notification email for the PayPal transfer method.
+// Overridable per deployment via VITE_PAYPAL_HANDLE / VITE_PAYPAL_EMAIL.
+export const PAYPAL_HANDLE =
+  (import.meta.env.VITE_PAYPAL_HANDLE as string | undefined)?.trim() ||
+  'secretsushikitchen';
+export const PAYPAL_EMAIL =
+  (import.meta.env.VITE_PAYPAL_EMAIL as string | undefined)?.trim() ||
+  'orders@secretsushikitchen.es';
+
+// PayPal.Me accepts EUR only here — build a pre-filled paypal.me link that
+// opens PayPal with the amount already set (no note support on paypal.me,
+// so the order reference must be copied from the rows below).
+export function buildPayPalMeUrl(amountEur: number): string {
+  const handle = PAYPAL_HANDLE.replace(/^@/, '');
+  return `https://www.paypal.me/${handle}/${amountEur.toFixed(2)}EUR`;
+}
+
 export function kitchenWhatsAppUrl(message: string): string | null {
   return buildWhatsAppUrl(KITCHEN_WHATSAPP_NUMBER, message);
 }
